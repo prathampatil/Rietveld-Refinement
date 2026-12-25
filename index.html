@@ -30,7 +30,7 @@
  <label class="chk"><input type="checkbox" id="unk"> I don't know the elements, search the whole library (experimental, slower)</label>
  <div class="go"><button id="b2">Back</button><button class="main" id="n2" disabled>Next: candidate phases</button></div></section>
 <section id="s3" hidden><h2>Candidate phases</h2><p class="lead" id="cl"></p>
- <div class="bar"><input id="q" type="search" placeholder="Filter by name or formula" aria-label="Filter phases"><button id="all">Tick all</button><button id="none">Untick all</button><label class="btn" for="cif">Add a CIF file</label><input type="file" id="cif" accept=".cif" multiple hidden></div><p id="err3" class="err" role="alert"></p>
+ <div class="bar"><input id="q" type="search" placeholder="Filter by name or formula" aria-label="Filter phases"><button id="all">Tick all</button><button id="none">Untick all</button><span class="hint" id="nt" aria-live="polite"></span><label class="btn" for="cif">Add a CIF file</label><input type="file" id="cif" accept=".cif" multiple hidden></div><p id="err3" class="err" role="alert"></p>
  <div class="list" id="cand"></div>
  <div class="opts"><fieldset><legend>What to do with the ticked phases</legend><label class="chk"><input type="radio" name="how" value="search" checked id="how1"> Find the best combination among them</label><label class="chk"><input type="radio" name="how" value="fit" id="how2"> Fit exactly these (up to 8)</label></fieldset>
  <div><label for="mx">Most phases in one answer</label><select id="mx"><option>1<option>2<option>3<option selected>4<option>5</select></div></div>

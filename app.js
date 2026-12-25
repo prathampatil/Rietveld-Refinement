@@ -18,23 +18,25 @@ const fx = (v, n) => v == null || !isFinite(v) ? '' : v.toFixed(n);
 const STEPS = ['Pattern', 'Elements', 'Phases', 'Results'];
 function go(n) {
   S.step = n; for (let i = 1; i < 5; i++) $('s' + i).hidden = i !== n;
-  $('steps').innerHTML = STEPS.map((t, i) => `<li><button ${i + 1 === n ? 'aria-current="step"' : ''} data-n="${i + 1}" ${i + 1 > reach() ? 'disabled' : ''}>${i + 1}. ${t}</button></li>`).join('');
-  if (n === 1) preview(); if (n === 3) candidates(); if (n === 4) results(); scrollTo(0, 0);
+  steps(); if (n === 1) preview(); if (n === 3) candidates(); if (n === 4) results(); scrollTo(0, 0);
 }
-const reach = () => S.res ? 4 : !S.raw ? 1 : S.els.size || $('unk').checked ? 3 : 2;
+function steps() {
+  const n = S.step; $('steps').innerHTML = STEPS.map((t, i) => `<li><button ${i + 1 === n ? 'aria-current="step"' : ''} data-n="${i + 1}" ${i + 1 > reach() ? 'disabled' : ''}>${i + 1}. ${t}</button></li>`).join('');
+}
+const reach = () => !S.raw || !range() ? 1 : S.res ? 4 : S.els.size || $('unk').checked ? 3 : 2;
 $('steps').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled && !S.busy) go(+b.dataset.n); };
 
 /* ---- 1 pattern ---- */
 function load(text, nm, set = {}) {
   $('err1').textContent = '';
   try {
-    S.raw = X.parsePattern(text, nm); S.um = 0; S.name = nm.replace(/\.[^.]+$/, ''); S.res = null; S.zoom = null;
+    S.raw = X.parsePattern(text, nm); S.um = 0; S.off.clear(); S.name = nm.replace(/\.[^.]+$/, ''); S.res = null; S.zoom = null;
     const x = S.raw.x; $('lo').value = Math.max(Math.ceil(x[0] * 2) / 2, set.lo ?? 0); $('hi').value = Math.min(Math.floor(x[x.length - 1] * 2) / 2, set.hi ?? 180);
     if (set.src) $('src').value = set.src; if (set.wl) $('wl').value = set.wl; if ('ka2' in set) $('ka2').checked = set.ka2; $('wlrow').hidden = $('src').value !== 'own';
     if (set.els) { S.els = new Set(set.els); $('unk').checked = false; table(); }
     stale();
   } catch (e) { S.raw = null; $('err1').textContent = e.message; }
-  $('n1').disabled = !S.raw; go(1);
+  go(1);
 }
 const readFile = f => f.text().then(t => load(t, f.name)).catch(() => { $('err1').textContent = 'I could not read that file.'; });
 $('file').onchange = e => { if (e.target.files[0]) readFile(e.target.files[0]); e.target.value = ''; };
@@ -47,7 +49,7 @@ $('src').onchange = () => { if (S.cal) uncal('The X-ray source changed, so choos
 const stale = () => { const b = beam(); if (S.cal && (S.cal.src !== b.src || S.cal.r2 !== b.r2 || Math.abs(S.cal.l1 - (b.l1 || X.SOURCES[b.src].l1)) > 1e-6)) uncal('The X-ray settings changed, so choose the standard scan again.'); };
 for (const i of ['ka2', 'wl']) $(i).addEventListener('change', stale);
 for (const i of ['lo', 'hi']) $(i).onchange = preview;
-const range = () => { let a = parseFloat($('lo').value), b = parseFloat($('hi').value); if (!isFinite(a)) a = -1; if (!isFinite(b)) b = 999; return b - a > 5 ? [a, b] : [-1, 999]; };
+const range = () => { let a = parseFloat($('lo').value), b = parseFloat($('hi').value); if (!isFinite(a)) a = -1; if (!isFinite(b)) b = 999; return b - a > 5 ? [a, b] : null; }; // null: too short to fit
 const beam = () => { const s = $('src').value, two = $('ka2').checked ? 0.5 : 0; return s === 'own' ? { src: near(+$('wl').value), l1: +$('wl').value || 1, l2: (+$('wl').value || 1) * 1.00249, r2: two } : { src: s, r2: two }; };
 const inst = () => ({ ...beam(), cal: S.cal });
 function uncal(msg = '') { S.cal = null; $('uncal').hidden = true; $('calmsg').textContent = msg || "It removes the instrument's own peak width and 2θ offset, which gives true crystallite sizes."; }
@@ -60,38 +62,43 @@ $('cal').onchange = async e => {
 const near = w => Object.entries(X.SOURCES).sort((a, b) => Math.abs(a[1].l1 - w) - Math.abs(b[1].l1 - w))[0][0];
 const prepared = () => { const [a, b] = range(); return X.prepare(S.raw.x, S.raw.y, { min: a, max: b }); };
 function preview() {
-  const p = $('pre'); p.hidden = !S.raw; if (!S.raw) return; const W = p.clientWidth || 700, H = 250, C = live(), [a, b] = range(), x = [], y = [];
+  const p = $('pre'), ok = S.raw && range(); if (S.raw) $('err1').textContent = ok ? '' : 'The 2θ range is too short to fit. Make it wider than 5°.';
+  p.hidden = !ok; $('n1').disabled = !ok; steps(); if (!ok) return; const W = p.clientWidth || 700, H = 250, C = live(), [a, b] = range(), x = [], y = [];
   S.raw.x.forEach((v, i) => { if (v >= a && v <= b) { x.push(v); y.push(S.raw.y[i]); } }); if (x.length < 50) { p.innerHTML = ''; return; }
   let mx = 0; for (const v of y) mx = Math.max(mx, v); const f = v => 10 + (v - x[0]) / (x[x.length - 1] - x[0]) * (W - 20), g = v => H - 52 - v / mx * (H - 66);
   p.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Loaded pattern">${axis(x[0], x[x.length - 1], f, H - 48, C, W)}<path d="${path(x, y, f, g, W)}" fill="none" stroke="${C.ink}" stroke-width="1.3"/></svg><p class="hint">${esc(S.name)}: ${x.length} points, 2θ ${x[0].toFixed(1)}° to ${x[x.length - 1].toFixed(1)}°${S.note && EXAMPLES.some(e => e.title === S.name) ? '. ' + esc(S.note) : ''}</p>`;
 }
-$('n1').onclick = () => { if (range()[0] === -1 && $('lo').value !== '') { $('err1').textContent = 'The 2θ range is too short to fit.'; return; } go(2); };
+$('n1').onclick = () => go(2);
 
 /* ---- 2 elements ---- */
 const ROWS = ['H,,,,,,,,,,,,,,,,,He', 'Li,Be,,,,,,,,,,,B,C,N,O,F,Ne', 'Na,Mg,,,,,,,,,,,Al,Si,P,S,Cl,Ar', 'K,Ca,Sc,Ti,V,Cr,Mn,Fe,Co,Ni,Cu,Zn,Ga,Ge,As,Se,Br,Kr', 'Rb,Sr,Y,Zr,Nb,Mo,Tc,Ru,Rh,Pd,Ag,Cd,In,Sn,Sb,Te,I,Xe', 'Cs,Ba,La,Hf,Ta,W,Re,Os,Ir,Pt,Au,Hg,Tl,Pb,Bi,Po,At,Rn', ',,,Ce,Pr,Nd,Pm,Sm,Eu,Gd,Tb,Dy,Ho,Er,Tm,Yb,Lu,', ',,,Th,Pa,U,Np,Pu,Am,Cm,,,,,,,,'];
+const NAMES = Object.fromEntries('H Hydrogen,He Helium,Li Lithium,Be Beryllium,B Boron,C Carbon,N Nitrogen,O Oxygen,F Fluorine,Ne Neon,Na Sodium,Mg Magnesium,Al Aluminium,Si Silicon,P Phosphorus,S Sulfur,Cl Chlorine,Ar Argon,K Potassium,Ca Calcium,Sc Scandium,Ti Titanium,V Vanadium,Cr Chromium,Mn Manganese,Fe Iron,Co Cobalt,Ni Nickel,Cu Copper,Zn Zinc,Ga Gallium,Ge Germanium,As Arsenic,Se Selenium,Br Bromine,Kr Krypton,Rb Rubidium,Sr Strontium,Y Yttrium,Zr Zirconium,Nb Niobium,Mo Molybdenum,Tc Technetium,Ru Ruthenium,Rh Rhodium,Pd Palladium,Ag Silver,Cd Cadmium,In Indium,Sn Tin,Sb Antimony,Te Tellurium,I Iodine,Xe Xenon,Cs Caesium,Ba Barium,La Lanthanum,Ce Cerium,Pr Praseodymium,Nd Neodymium,Pm Promethium,Sm Samarium,Eu Europium,Gd Gadolinium,Tb Terbium,Dy Dysprosium,Ho Holmium,Er Erbium,Tm Thulium,Yb Ytterbium,Lu Lutetium,Hf Hafnium,Ta Tantalum,W Tungsten,Re Rhenium,Os Osmium,Ir Iridium,Pt Platinum,Au Gold,Hg Mercury,Tl Thallium,Pb Lead,Bi Bismuth,Po Polonium,At Astatine,Rn Radon,Th Thorium,Pa Protactinium,U Uranium,Np Neptunium,Pu Plutonium,Am Americium,Cm Curium'.split(',').map(t => t.split(' ')));
 const inLib = new Set(libs.flatMap(p => p.els));
 function table() {
-  $('pt').innerHTML = ROWS.map(r => r.split(',').map(e => e ? `<button data-e="${e}" aria-pressed="${S.els.has(e)}" ${inLib.has(e) ? '' : 'disabled'}>${e}</button>` : '<i></i>').join('')).join('');
+  $('pt').innerHTML = ROWS.map(r => r.split(',').map(e => e ? `<button data-e="${e}" title="${NAMES[e]}" aria-label="${e}, ${NAMES[e]}" aria-pressed="${S.els.has(e)}" ${inLib.has(e) ? '' : 'disabled'}>${e}</button>` : '<i></i>').join('')).join('');
   $('picked').textContent = $('unk').checked ? '' : S.els.size ? `${[...S.els].join(', ')}: ${pool().length} phases in the library` : 'No elements picked yet.';
   $('n2').disabled = !(S.els.size && pool().length) && !$('unk').checked;
 }
 const pool = () => [...own, ...libs.filter(p => p.els.every(e => S.els.has(e)))];
-$('pt').onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = b.dataset.e; S.els.has(v) ? S.els.delete(v) : S.els.add(v); S.off.clear(); S.res = null; const k = v; table(); $('pt').querySelector(`[data-e="${k}"]`).focus(); };
+$('pt').onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = b.dataset.e; S.els.has(v) ? S.els.delete(v) : S.els.add(v); S.res = null; table(); $('pt').querySelector(`[data-e="${v}"]`).focus(); };
 $('unk').onchange = () => { S.res = null; table(); };
 $('b2').onclick = () => go(1); $('n2').onclick = () => go(3);
 
 /* ---- 3 candidates ---- */
+const LISTED = 400;
+const matching = P => { const q = $('q').value.trim().toLowerCase(); return q ? P.filter(p => (plain(p) + ' ' + p.f).toLowerCase().includes(q)) : P; };
 function candidates() {
-  const u = $('unk').checked, P = u ? own : pool(), q = $('q').value.trim().toLowerCase();
+  const u = $('unk').checked, P = u ? own : pool(), M = matching(P), some = !!$('q').value.trim();
   $('cl').textContent = u ? `All ${libs.length} library phases will be compared with your pattern, and the most promising tested in combination. This can take a minute or two.` : `${P.length} phases contain only the elements you picked. Untick any that cannot be in your sample. The most often reported come first.`;
-  $('cand').hidden = u && !own.length; for (const i of ['q', 'all', 'none']) $(i).hidden = u; $('how2').disabled = u; if (u) $('how1').checked = true;
-  $('cand').innerHTML = P.map((p, i) => [p, i]).filter(([p]) => !q || (plain(p) + ' ' + p.f).toLowerCase().includes(q)).slice(0, 400).map(([p]) => `<label><input type="checkbox" data-id="${esc(p.id)}" ${S.off.has(p.id) ? '' : 'checked'}><span>${name(p)}</span><span>${sg(p.sym)}</span><small>${p.own ? 'your file' : p.cod ? 'measured structure' : 'calculated structure'}</small></label>`).join('') || '<label>No phase matches.</label>';
+  $('cand').hidden = u && !own.length; for (const i of ['q', 'all', 'none']) $(i).hidden = u; $('all').textContent = some ? 'Tick these' : 'Tick all'; $('none').textContent = some ? 'Untick these' : 'Untick all'; $('how2').disabled = u; if (u) $('how1').checked = true;
+  $('cand').innerHTML = (M.slice(0, LISTED).map(p => `<label><input type="checkbox" data-id="${esc(p.id)}" ${S.off.has(p.id) ? '' : 'checked'}><span>${name(p)}</span><span>${sg(p.sym)}</span><small>${p.own ? 'your file' : p.cod ? 'measured structure' : 'calculated structure'}</small></label>`).join('') || '<label>No phase matches.</label>')
+    + (M.length > LISTED ? `<p class="hint">Only the first ${LISTED} of ${M.length} are listed. Every ticked phase is tested, listed or not. To find one, filter by name or formula above.</p>` : '');
   count();
 }
 const ticked = () => ($('unk').checked ? own : pool()).filter(p => !S.off.has(p.id));
-function count() { const n = ticked().length; $('n3').disabled = !$('unk').checked && !n || ($('how2').checked && n > 8); $('n3').textContent = $('how2').checked && n > 8 ? 'Tick 8 phases or fewer' : 'Run the fit'; }
+function count() { const n = ticked().length; $('n3').disabled = !$('unk').checked && !n || ($('how2').checked && n > 8); $('n3').textContent = $('how2').checked && n > 8 ? 'Tick 8 phases or fewer' : 'Run the fit'; $('nt').textContent = $('unk').checked ? '' : `${n} of ${pool().length} ticked`; }
 $('cand').onchange = e => { const id = e.target.dataset.id; e.target.checked ? S.off.delete(id) : S.off.add(id); count(); };
-$('q').oninput = candidates; $('all').onclick = () => { S.off.clear(); candidates(); }; $('none').onclick = () => { pool().forEach(p => S.off.add(p.id)); candidates(); };
+$('q').oninput = candidates; $('all').onclick = () => { matching(pool()).forEach(p => S.off.delete(p.id)); candidates(); }; $('none').onclick = () => { matching(pool()).forEach(p => S.off.add(p.id)); candidates(); };
 $('how1').onchange = $('how2').onchange = count; $('b3').onclick = () => go(2);
 $('cif').onchange = async e => { $('err3').textContent = ''; for (const f of e.target.files) try { const p = X.parseCif(await f.text(), f.name); p.els = Object.keys(p.atoms); own.push(p); } catch (x) { $('err3').textContent = `${f.name}: ${x.message}`; } e.target.value = ''; candidates(); };
 
@@ -126,18 +133,25 @@ const found = p => `${p.diag.hit} of ${p.diag.lines} of its own lines found`;
 function results() {
   if (!S.res) return; const r = R(), P = r.phases, by = P.map((p, i) => i).sort((a, b) => P[b].wt - P[a].wt); S.by = by;
   $('ans').hidden = S.res.length < 2;
-  $('ans').innerHTML = S.res.map((q, i) => `<button role="tab" data-i="${i}" aria-selected="${i === S.cur}"><span>${i + 1}. ${q.phases.slice().sort((a, b) => b.wt - a.wt).map(p => esc(nice(p))).join(' + ')}</span><span class="mut">misfit Rwp ${q.rwp.toFixed(1)}%</span></button>`).join('');
-  $('comp').innerHTML = '<h2>Composition</h2>' + by.map(j => `<div class="row"><i class="sw" style="background:${col(j)}"></i><span>${name(P[j])}</span><b>${P[j].wt.toFixed(1)}%</b><div class="meter"><i style="width:${P[j].wt}%;background:${col(j)}"></i></div><small style="margin:0">${P.length > 1 ? `± ${Math.max(1, P[j].err).toFixed(0)} points, ` : ''}${sg(P[j].sym)}. ${found(P[j])}</small></div>`).join('') +
-    (P.length > 1 ? `<div class="um"><label for="um">Particle size in µm, if you know it</label><input id="um" type="number" min="0" max="100" step="0.5" value="${S.um || ''}"><p class="hint">${S.um ? 'The weights are corrected for X-ray absorption in particles of this size. Clear the box to undo.' : 'Corrects the weights for X-ray absorption inside the particles.'}</p></div>` : '') +
+  $('ans').innerHTML = S.res.map((q, i) => `<button role="tab" data-i="${i}" aria-selected="${i === S.cur}" tabindex="${i === S.cur ? 0 : -1}"><span>${i + 1}. ${q.phases.slice().sort((a, b) => b.wt - a.wt).map(p => esc(nice(p))).join(' + ')}</span><span class="mut">misfit Rwp ${q.rwp.toFixed(1)}%</span></button>`).join('');
+  $('comp').innerHTML = '<h2>Composition</h2><div id="rows"></div>' +
+    (P.length > 1 ? `<div class="um"><label for="um">Particle size in µm, if you know it</label><input id="um" type="number" min="0" max="100" step="0.5" value="${S.um || ''}"><p class="hint" id="umh"></p></div>` : '') +
     (P.length > 1 ? '<p class="hint">The ± is the usual error, judged from 20 weighed oxide mixtures. About 1 result in 4 is further off, and other kinds of sample may do worse.</p>' : '') +
     `<dl><dt>Misfit, Rwp</dt><dd>${r.rwp.toFixed(1)}%</dd>${r.counts ? `<dt>Best possible, Rexp</dt><dd>${r.rexp.toFixed(1)}%</dd><dt>Goodness of fit</dt><dd>${r.gof.toFixed(2)}</dd>` : ''}<dt>Peaks explained</dt><dd>${r.peaks.filter(p => p.ok).length} of ${r.peaks.length}</dd></dl>${r.counts ? '<p class="hint">Goodness of fit is Rwp divided by Rexp. 1 is perfect.</p>' : '<p class="hint">These intensities are not raw counts, so a goodness of fit cannot be given.</p>'}`;
-  if ($('um')) $('um').onchange = e => { S.um = Math.min(100, Math.max(0, +e.target.value || 0)); absorb(); results(); $('um').focus(); };
-  const w = warnings(r); $('warn').innerHTML = `<h2>${w.length ? 'Check before you trust it' : 'Nothing unusual found'}</h2>` + (w.length ? `<ul>${w.map(t => `<li>${t}</li>`).join('')}</ul>` : '<p class="mut">Still look at the difference curve: it should be flat.</p>');
+  // Only the numbers are redrawn while a size is typed: rebuilding the page here would swallow the next click.
+  if ($('um')) $('um').oninput = e => { S.um = Math.min(100, Math.max(0, +e.target.value || 0)); absorb(); amounts(); draw(); };
+  amounts();
   $('leg').innerHTML = by.map(j => `<button data-j="${j}" aria-pressed="${!S.hide.has(j)}"><i class="sw" style="background:${col(j)}"></i>${esc(nice(P[j]))}</button>`).join('');
   $('ptab').innerHTML = [['peaks', 'Measured peaks'], ...by.map(j => [String(j), nice(P[j])])].map(([v, t]) => `<button data-t="${v}" aria-pressed="${S.tab === v}">${esc(t)}</button>`).join('');
   $('det').innerHTML = `<table><thead><tr><th>Phase</th><th>Space group</th><th>a, b, c (Å)</th><th>α, β, γ (°)</th><th class="n">Density (g/cm³)</th><th class="n">Crystallite size (nm)</th>${r.cal ? '<th class="n">Microstrain (×10⁻⁶)</th>' : ''}<th>Texture</th><th>Structure from</th></tr></thead><tbody>${by.map(j => { const p = P[j]; return `<tr><td>${name(p)}</td><td>${sg(p.sym)}</td><td>${p.cell.slice(0, 3).map(v => v.toFixed(4)).join(', ')}</td><td>${p.cell.slice(3).map(v => +v.toFixed(2)).join(', ')}</td><td class="n">${fx(p.rho, 2)}</td><td class="n">${p.size && p.size < 150 ? (r.cal ? '' : '≥ ') + p.size.toFixed(0) : 'over 150'}</td>${r.cal ? `<td class="n">${p.strain.toFixed(0)}</td>` : ''}<td>${p.ax && Math.abs(p.md - 1) > 0.03 ? `${hkl(p.ax)}, factor ${p.md.toFixed(2)}` : 'none found'}</td><td>${esc(p.src)}</td></tr>`; }).join('')}</tbody></table><p class="hint">${r.cal ? 'Size and strain are corrected with your standard scan. They assume the same size in every direction.' : 'Crystallite size is a lower limit, because without a standard scan the broadening from the instrument is counted as if it came from the sample.'} It is not the particle size: one particle can hold many crystallites.</p>`;
   $('exp').innerHTML = [['png', 'Plot (PNG)'], ['comp', 'Phase contents (CSV)'], ['peaks', 'Peak matching (CSV)'], ['refl', 'All reflections (CSV)'], ['curves', 'Fitted curves (CSV)']].map(([k, t]) => `<button data-k="${k}">${t}</button>`).join(''); $('saved').textContent = '';
   for (const b of $('view').children) b.setAttribute('aria-pressed', b.dataset.v === S.view); draw(); tables();
+}
+function amounts() { // weight percent and warnings, which depend on the particle size
+  const r = R(), P = r.phases, by = P.map((p, i) => i).sort((a, b) => P[b].wt - P[a].wt);
+  $('rows').innerHTML = by.map(j => `<div class="row"><i class="sw" style="background:${col(j)}"></i><span>${name(P[j])}</span><b>${P[j].wt.toFixed(1)}%</b><div class="meter"><i style="width:${P[j].wt}%;background:${col(j)}"></i></div><small style="margin:0">${P.length > 1 ? `± ${Math.max(1, P[j].err).toFixed(0)} points, ` : ''}${sg(P[j].sym)}. ${found(P[j])}</small></div>`).join('');
+  if ($('umh')) $('umh').textContent = S.um ? 'The weights are corrected for X-ray absorption in particles of this size. Clear the box to undo.' : 'Corrects the weights for X-ray absorption inside the particles.';
+  const w = warnings(r); $('warn').innerHTML = `<h2>${w.length ? 'Check before you trust it' : 'Nothing unusual found'}</h2>` + (w.length ? `<ul>${w.map(t => `<li>${t}</li>`).join('')}</ul>` : '<p class="mut">Still look at the difference curve: it should be flat.</p>');
 }
 function warnings(r) {
   const w = [], P = r.phases, miss = r.peaks.filter(p => !p.ok), fs = P.map(p => p.f), t = p => name(p);
@@ -157,6 +171,7 @@ function warnings(r) {
   return w;
 }
 $('ans').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.cur = +b.dataset.i; S.hide.clear(); S.tab = 'peaks'; S.hot = null; results(); };
+$('ans').onkeydown = e => { const n = S.res.length, i = { ArrowRight: S.cur + 1, ArrowLeft: S.cur - 1, Home: 0, End: n - 1 }[e.key]; if (i === undefined) return; e.preventDefault(); const b = $('ans').children[(i + n) % n]; b.click(); $('ans').children[S.cur].focus(); };
 $('leg').onclick = e => { const b = e.target.closest('button'); if (!b) return; const j = +b.dataset.j; S.hide.has(j) ? S.hide.delete(j) : S.hide.add(j); b.setAttribute('aria-pressed', !S.hide.has(j)); draw(); };
 $('view').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.view = b.dataset.v; for (const c of $('view').children) c.setAttribute('aria-pressed', c === b); draw(); };
 $('lab').onchange = e => { S.lab = e.target.checked; draw(); }; $('sq').onchange = e => { S.sq = e.target.checked; draw(); }; $('zoom').onclick = () => { S.zoom = null; draw(); };
@@ -233,7 +248,7 @@ function draw() {
 const csv = rows => '\ufeff' + rows.map(r => r.map(v => /[",\n]/.test(v = String(v ?? '')) ? `"${v.replace(/"/g, '""')}"` : v).join(',')).join('\r\n');
 const dl = globalThis.claude?.use ? globalThis.claude.use('downloads').catch(() => null) : Promise.resolve(null);
 async function save(filename, blob) {
-  const d = await dl; try { if (d) await d.save({ filename, data: blob }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5e3); } $('saved').textContent = `Saved ${filename}`; } catch (e) { $('saved').textContent = 'The file was not saved.'; }
+  const d = await dl; try { if (d) await d.save({ filename, data: blob }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); } $('saved').textContent = `Saved ${filename}`; } catch (e) { $('saved').textContent = 'The file was not saved.'; }
 }
 $('exp').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return; const r = R(), P = r.phases, by = S.by, n = S.name.replace(/[^\w.-]+/g, '_') || 'pattern', k = b.dataset.k, put = (s, rows) => save(`${n}_${s}.csv`, new Blob([csv(rows)], { type: 'text/csv' })), H = v => hkl(v, false);
@@ -242,7 +257,7 @@ $('exp').onclick = async e => {
   if (k === 'refl') return put('reflections', [['Phase', 'hkl', '2theta (deg)', 'd (Å)', 'Relative intensity (%)'], ...by.flatMap(j => P[j].lines.map(l => [plain(P[j]), [l.hkl, ...(l.alt || [])].map(H).join(' '), l.tt.toFixed(3), l.d.toFixed(4), l.I.toFixed(2)]))]);
   if (k === 'curves') return put('curves', [['2theta (deg)', 'Measured', 'Fit', 'Background', ...by.map(j => plain(P[j])), 'Difference'], ...r.x.map((x, i) => [x.toFixed(4), r.y[i].toFixed(2), r.calc[i].toFixed(2), r.bg[i].toFixed(2), ...by.map(j => r.curves[j][i].toFixed(2)), (r.y[i] - r.calc[i]).toFixed(2)])]);
   const W = 1200, f = figure(W, LIGHT, { h: 520, fs: 17, max: 34 }), lg = 44, im = new Image(), sc = 2.5, c = document.createElement('canvas'); c.width = W * sc; c.height = (f.H + lg) * sc; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(f.svg);
-  await im.decode(); const g = c.getContext('2d'); g.scale(sc, sc); g.fillStyle = '#fff'; g.fillRect(0, 0, W, f.H + lg); g.drawImage(im, 0, lg, W, f.H); g.font = "17px 'Red Hat Text',Arial,sans-serif"; let x = 10;
+  try { await im.decode(); } catch (x) { $('saved').textContent = 'This browser could not draw the plot as a picture.'; return; } const g = c.getContext('2d'); g.scale(sc, sc); g.fillStyle = '#fff'; g.fillRect(0, 0, W, f.H + lg); g.drawImage(im, 0, lg, W, f.H); g.font = "17px 'Red Hat Text',Arial,sans-serif"; let x = 10;
   for (const j of by.filter(j => !S.hide.has(j))) { g.fillStyle = LIGHT.c[j % 8]; g.fillRect(x, 14, 15, 15); g.fillStyle = LIGHT.ink; const t = `${nice(P[j])} ${P[j].wt.toFixed(1)}%`; g.fillText(t, x + 22, 28); x += 46 + g.measureText(t).width; } g.fillStyle = LIGHT.mut; const t = `Rwp ${r.rwp.toFixed(1)}%`; g.fillText(t, W - 10 - g.measureText(t).width, 28);
   c.toBlob(z => save(`${n}_fit.png`, z), 'image/png');
 };
