@@ -20,7 +20,12 @@ let ex=0;for(const k in pick)if(k[0]==='x'){const[,f,sg]=k.split('|'),g=fromCod(
 // Structures the Materials Project list lacks: see gaps.py.
 const GP=fs.existsSync('/tmp/app/gaps.json')?J('/tmp/app/gaps.json'):{},used=new Set(phases.map(p=>p.cod));let gp=0;
 for(const k in GP){const[,f,sg]=k.split('|'),q=GP[k][0],g=fromCod(f,+sg,GP[k]);if(!g||used.has(g.cod))continue;used.add(g.cod);gp++;const e={id:'cod-'+g.cod,f,sg:+sg,sym:g.csym,cell:g.cell,o:g.o,a:g.a,n:q.k,eh:0.03,cod:g.cod};if(q.m)e.label=q.m.replace(/^\w/,c=>c.toUpperCase());push(e)}
-// COD often writes screw axes without a mark (P21/c): add it, so that the page can show a subscript.
-for(const p of phases){let s=(p.sym||'').replace(/ /g,'');if(!s.includes('_')){if(p.sg<75)s=s.replace(/21/g,'2_1');else if(p.sg<143&&![89,90,97].includes(p.sg))s=s.replace(/^([PI])4([123])/,'$14_$2').replace(/212$/,'2_12');else if(p.sg<195&&p.sg>167)s=s.replace(/^P6([1-5])(?!m|2$)/,'P6_$1');else if([212,213,214].includes(p.sg))s=s.replace(/4([13])/,'4_$1');}p.sym=s}
-fs.writeFileSync('/tmp/app/library.json',JSON.stringify({ops,phases}));console.log(phases.length,'same',same,'measured',phases.filter(p=>p.cod).length,'extras',ex,'gaps',gp,(fs.statSync('/tmp/app/library.json').size/1e6).toFixed(2),'MB',why);
+// What minerals.py compares with. It also finds mineral names for compounds that have none.
+fs.writeFileSync('/tmp/app/library_base.json',JSON.stringify({ops,phases}));
+const MN=fs.existsSync('/tmp/app/minerals_names.json')?J('/tmp/app/minerals_names.json'):{};for(const p of phases)if(!p.label&&MN[p.id])p.label=MN[p.id];
+// Named minerals that are still missing: see minerals.py and minerals.js.
+let mi=0;for(const {ops:q,...e} of fs.existsSync('/tmp/app/minerals.json')?J('/tmp/app/minerals.json'):[])if(!used.has(e.cod)){used.add(e.cod);mi++;push({...e,o:O(q)})}
+// COD often writes screw axes without a mark (P21/c): add it, so that the page can show a subscript. Monoclinic symbols are shortened (C12/m1 to C2/m).
+for(const p of phases){let s=(p.sym||'').replace(/ /g,'');if(p.sg>2&&p.sg<16)s=s.replace(/\(.*\)$/,'').replace(/^([A-Z])1((?:2_?1?)?(?:\/?[abcdmn])?)1$/,'$1$2');if(p.sg>142&&p.sg<168)s=s.replace(/^P3([12])(?=21$|12$|$)/,'P3_$1');if(!s.includes('_')){if(p.sg<75)s=s.replace(/21/g,'2_1');else if(p.sg<143&&![89,90,97].includes(p.sg))s=s.replace(/^([PI])4([123])/,'$14_$2').replace(/212$/,'2_12');else if(p.sg<195&&p.sg>167)s=s.replace(/^P6([1-5])(?!m|2$)/,'P6_$1');else if([212,213,214].includes(p.sg))s=s.replace(/4([13])/,'4_$1');}p.sym=s}
+fs.writeFileSync('/tmp/app/library.json',JSON.stringify({ops,phases}));console.log(phases.length,'same',same,'measured',phases.filter(p=>p.cod).length,'extras',ex,'gaps',gp,'minerals',mi,(fs.statSync('/tmp/app/library.json').size/1e6).toFixed(2),'MB',why);
 const L=XRD.openLibrary({ops,phases});for(const f of['Fe3O4','Fe2O3','FeO','V2O5','La(OH)3','Li2CO3'])console.log(f,L.filter(p=>p.f===f).slice(0,4).map(p=>[p.sg,p.cell.slice(0,3).join(' '),p.cod,XRD.massOf(p).toFixed(0)].join(' | ')));

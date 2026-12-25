@@ -77,6 +77,9 @@ function reflections(ph, src, dmin, B = 0.5) {
     for (let i = -1; i < 2 && !g; i++) g = (groups.get(key + i) || []).find(v => Math.abs(v.key2 - key2) < 2);
     if (g) g.m.push([h, k, l]); else { if (!groups.has(key)) groups.set(key, []); groups.get(key).push({ q, key2, m: [[h, k, l]] }); }
   }
+  // exp(2 pi i h x) for every atom and every index, so that a structure factor needs only products of them.
+  const wave = (atoms, j, m) => { const n = atoms.length, c = new Float64Array(n * (2 * m + 1)), s = new Float64Array(n * (2 * m + 1)); for (let i = -m, p = 0; i <= m; i++) for (let a = 0; a < n; a++, p++) { const t = 2 * Math.PI * i * atoms[a][j]; c[p] = Math.cos(t); s[p] = Math.sin(t); } return [c, s]; };
+  const waves = els.map(e => { const v = ph.atoms[e]; return [v.length, ...wave(v, 0, H), ...wave(v, 1, K), ...wave(v, 2, L), Float64Array.from(v, a => a[3] ?? 1)]; });
   const out = [];
   for (const g of [...groups.values()].flat()) {
     const s2 = g.q / 4, dw = Math.exp(-2 * B * s2);
@@ -90,8 +93,8 @@ function reflections(ph, src, dmin, B = 0.5) {
     for (const [h, k, l] of g.m) { // hkl and its opposite, which differ when the structure has no inversion centre
       let A = 0, C = 0, A2 = 0, C2 = 0;
       for (let e = 0; e < els.length; e++) {
-        let ca = 0, sa = 0;
-        for (const a of ph.atoms[els[e]]) { const t = 2 * Math.PI * (h * a[0] + k * a[1] + l * a[2]), o = a[3] ?? 1; ca += o * Math.cos(t); sa += o * Math.sin(t); }
+        const [n, cx, sx, cy, sy, cz, sz, occ] = waves[e], x = (h + H) * n, y = (k + K) * n, z = (l + L) * n; let ca = 0, sa = 0;
+        for (let a = 0; a < n; a++) { const c = cx[x + a] * cy[y + a] - sx[x + a] * sy[y + a], s = cx[x + a] * sy[y + a] + sx[x + a] * cy[y + a]; ca += occ[a] * (c * cz[z + a] - s * sz[z + a]); sa += occ[a] * (c * sz[z + a] + s * cz[z + a]); }
         A += fs[e][0] * ca - fs[e][1] * sa; C += fs[e][0] * sa + fs[e][1] * ca;
         A2 += fs[e][0] * ca + fs[e][1] * sa; C2 += fs[e][1] * ca - fs[e][0] * sa;
       }

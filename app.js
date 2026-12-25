@@ -6,11 +6,11 @@ const libs = X.openLibrary(LIBRARY), own = [];
 const S = { step: 1, items: [], at: 0, trouble: '', els: new Set(), off: new Set(), view: 'overlay', zoom: null, hide: new Set(), tab: 'peaks', lab: true, sq: false, cal: null, um: 0, spike: { id: '', pct: 0 } };
 /* S.items holds every loaded pattern. These belong to the one being looked at, number S.at. */
 for (const k of ['raw', 'name', 'note', 'res', 'cur', 'set']) Object.defineProperty(S, k, { get: () => S.items[S.at] ? S.items[S.at][k] : null, set: v => { if (S.items[S.at]) S.items[S.at][k] = v; } });
-const VERSION = 4, MOST = 100, many = () => S.items.length > 1, forget = () => { for (const t of S.items) { t.res = null; t.err = ''; } }; // forget: the settings changed, so the results no longer hold
+const VERSION = 5, MOST = 100, many = () => S.items.length > 1, forget = () => { for (const t of S.items) { t.res = null; t.err = ''; } }; // forget: the settings changed, so the results no longer hold
 const LIGHT = { bg: '#ffffff', ink: '#101a33', mut: '#54607a', line: '#d4d9e4', c: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'] };
 const hue = h => `var(--c${h % 8})`;
 const live = () => ({ bg: 'var(--bg)', ink: 'var(--ink)', mut: 'var(--mut)', line: 'var(--line)', c: LIGHT.c.map((_, j) => hue(j)) });
-const sub = f => esc(f).replace(/(\d+)/g, '<sub>$1</sub>');
+const sub = f => esc(f).replace(/(\d+(?:\.\d+)?)/g, '<sub>$1</sub>');
 const name = p => p.label && p.label !== p.f ? `${esc(p.label)} (${sub(p.f)})` : sub(p.f);
 const plain = p => p.label && p.label !== p.f ? p.label : p.f, low = s => String(s).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]), nice = p => p.label && p.label !== p.f ? p.label : low(p.f);
 const hkl = (v, bar = true) => { const s = v.map(n => n < 0 ? (bar ? String(-n).split('').map(c => c + '\u0305').join('') : '-' + -n) : String(n)); return `(${s.join(v.some(n => Math.abs(n) > 9) || !bar ? ' ' : '')})`; };
