@@ -54,20 +54,24 @@ function niceHkl(sys, m) { // the member a crystallographer would write for the 
   c.sort((p, q) => neg(p) - neg(q) || (sys === 'cubic' ? (q[0] - p[0]) || (q[1] - p[1]) : sys === 'orthorhombic' || sys === 'monoclinic' || sys === 'triclinic' ? 0 : (q[0] >= q[1]) - (p[0] >= p[1])) || q[0] - p[0] || q[1] - p[1]);
   return c[0];
 }
-/* Reflection families with structure factors. Families are grouped by equal d-spacing under the lattice symmetry. */
+/* Reflection families with structure factors. A family holds the reflections that share a d-spacing and go on sharing it
+   when the cell is refined. In a cell that only looks more symmetric (monoclinic with beta = 90, orthorhombic with a = b)
+   some lines coincide at first and must be free to separate, so the spacing is compared in a slightly strained cell too. */
+const STRAIN = [0.004, -0.003, 0.0055, 0.002, -0.0045, 0.0035];
 function reflections(ph, src, dmin, B = 0.5) {
-  const sys = systemOf(ph.sg), { V, G } = recip(ph.cell), qmax = 1 / (dmin * dmin);
+  const sys = systemOf(ph.sg), { V, G } = recip(ph.cell), qmax = 1 / (dmin * dmin), bent = ph.cell.slice(), id = q => Math.round(Math.log(q) * 2e5);
+  FREE[sys].forEach((ix, i) => ix.forEach(j => { bent[j] *= 1 + STRAIN[i]; })); const G2 = recip(bent).G;
   const H = Math.floor(ph.cell[0] / dmin), K = Math.floor(ph.cell[1] / dmin), L = Math.floor(ph.cell[2] / dmin);
   const els = Object.keys(ph.atoms), groups = new Map();
   for (let h = 0; h <= H; h++) for (let k = h ? -K : 0; k <= K; k++) for (let l = h || k ? -L : 1; l <= L; l++) {
     const q = q2(G, h, k, l);
     if (q > qmax || q < 1e-5) continue;
-    const key = Math.round(Math.log(q) * 2e5);
-    const g = groups.get(key) || groups.get(key - 1) || groups.get(key + 1);
-    if (g) g.m.push([h, k, l]); else groups.set(key, { q, m: [[h, k, l]] });
+    const key = id(q), key2 = id(q2(G2, h, k, l)); let g = null;
+    for (let i = -1; i < 2 && !g; i++) g = (groups.get(key + i) || []).find(v => Math.abs(v.key2 - key2) < 2);
+    if (g) g.m.push([h, k, l]); else { if (!groups.has(key)) groups.set(key, []); groups.get(key).push({ q, key2, m: [[h, k, l]] }); }
   }
   const out = [];
-  for (const g of groups.values()) {
+  for (const g of [...groups.values()].flat()) {
     const s2 = g.q / 4, dw = Math.exp(-2 * B * s2);
     const fs = els.map(e => {
       const c = SF[e].c, d = (SF[e].d[src] || [0, 0]);
@@ -207,8 +211,8 @@ function refine(m, what, iters = 8) {
     return c;
   };
   const cost = c => { let s = 0; for (let i = 0; i < n; i++) { const d = m.y[i] - c[i]; s += m.w[i] * d * d; } return s; };
-  let cur = total(Y), S = cost(cur), lam = 1e-3, cov = null, tmp = new Float64Array(n);
-  for (let it = 0; it < iters; it++) {
+  let cur = total(Y), S = cost(cur), lam = 1e-3, cov = null, end = false, tmp = new Float64Array(n);
+  for (let it = 0; it <= iters; it++) { // the last pass only measures the uncertainties, at the final parameters
     const J = par.map(q => {
       if (q.bg !== undefined) return m.T[q.bg];
       if (q.scale) return Y[q.ph];
@@ -223,6 +227,7 @@ function refine(m, what, iters = 8) {
       for (let c = 0; c <= a; c++) { const jc = J[c]; let t = 0; for (let i = 0; i < n; i++) t += wj[i] * jc[i]; A[a * np + c] = A[c * np + a] = t; }
     }
     const D = Float64Array.from({ length: np }, (_, a) => A[a * np + a] || 1);
+    if (end || it === iters) { cov = { A, D, np }; break; }
     let ok = false, S0 = S;
     for (let tr = 0; tr < 6 && !ok; tr++) {
       const N = new Float64Array(np * np), bb = new Float64Array(np); // scaled to unit diagonal
@@ -233,15 +238,18 @@ function refine(m, what, iters = 8) {
       const Y2 = m.phases.map(p => profile(m, p, new Float64Array(n))), c2 = total(Y2), S2 = cost(c2);
       if (S2 <= S * (1 + 1e-12)) { m.phases.forEach((_, j) => { Y[j] = Y2[j]; }); cur = c2; S = S2; lam = Math.max(lam / 8, 1e-7); ok = true; }
       else { par.forEach((q, a) => { q.o[q.k] = old[a]; }); lam *= 10; }
-      cov = { N, D, np };
     }
-    if (!ok || (S0 - S) / S0 < 1e-4) break;
+    if (!ok) { cov = { A, D, np }; break; } // nothing moved, so these are the final parameters
+    if ((S0 - S) / S0 < 1e-4) end = true;
   }
   let sy = 0; for (let i = 0; i < n; i++) sy += m.w[i] * m.y[i] ** 2;
   m.calc = cur; m.Y = Y; m.S = S; m.rwp = 100 * Math.sqrt(S / sy); m.rexp = 100 * Math.sqrt(Math.max(1, n - np) / sy); m.gof = m.rwp / m.rexp; m.np = np;
-  if (cov) { // standard uncertainties of the scale factors, inflated by the misfit
-    for (let a = 0; a < np; a++) cov.N[a * np + a] += 1e-8;
-    par.forEach((q, a) => { if (!q.scale) return; const e = new Float64Array(np); e[a] = 1; const z = solve(cov.N, e, np); q.o.ds = z ? Math.sqrt(Math.max(0, z.x[a]) / cov.D[a]) * Math.max(1, m.gof) : 0; });
+  if (cov) { // covariance of the scale factors, without the damping of the search and inflated by the misfit
+    const { A, D } = cov, N = new Float64Array(np * np), at = par.map((q, a) => q.scale ? a : -1).filter(a => a >= 0), k = Math.max(1, m.gof) ** 2;
+    for (let a = 0; a < np; a++) { for (let c = 0; c < np; c++) N[a * np + c] = A[a * np + c] / Math.sqrt(D[a] * D[c]); N[a * np + a] = 1 + 1e-8; }
+    const inv = solve(N, new Float64Array(np), np);
+    m.cov = at.map(a => { if (!inv) return at.map(() => 0); const e = new Float64Array(np); e[a] = 1; const z = inv.run(e); return at.map(c => z[c] / Math.sqrt(D[a] * D[c]) * k); });
+    m.phases.forEach((p, i) => { p.ds = Math.sqrt(Math.max(0, m.cov[i][i])); });
   }
   return m;
 }
@@ -249,7 +257,11 @@ function refine(m, what, iters = 8) {
 function weights(m) {
   const raw = m.phases.map(p => p.s * p.R.M / recip(cellNow(p)).V);
   const t = raw.reduce((a, b) => a + b, 0) || 1;
-  return m.phases.map((p, i) => { const f = raw[i] / t, r = p.s ? p.ds / p.s : 0; return { wt: 100 * f, dwt: 100 * f * (1 - f) * r + 100 * f * Math.sqrt(m.phases.reduce((s, q, j) => s + (j === i ? 0 : (raw[j] / t * (q.s ? q.ds / q.s : 0)) ** 2), 0)) }; });
+  const C = m.cov && m.cov.length === raw.length ? m.cov : m.phases.map((p, i) => m.phases.map((_, j) => i === j ? (p.ds || 0) ** 2 : 0)), f = raw.map(v => v / t), k = m.phases.map((p, i) => p.s ? f[i] / p.s : 0);
+  return f.map((v, i) => { // d f_i / d s_j = k_j (delta_ij - f_i); overlapping phases have strongly linked scales
+    const g = k.map((q, j) => q * ((i === j) - v)); let e = 0; for (let a = 0; a < g.length; a++) for (let b = 0; b < g.length; b++) e += g[a] * g[b] * C[a][b];
+    return { wt: 100 * v, dwt: 100 * Math.sqrt(Math.max(0, e)) };
+  });
 }
 /* ---------- data preparation ---------- */
 /* Evidence that phase j is really there: the share of its own intensity that no other phase hides, and
@@ -476,7 +488,7 @@ function search(data, phases, opt) {
         const m = par ? copy(par) : copy(m0), P = { ...q.P, e: q.P.e.map((_, i) => FREE[q.P.R.sys][i][0] < 3 ? q.e : 0), s: q.s * width * 1.2 };
         m.phases.push(P); refine(m, { cell: 1, disp: depth > 1, X: 1 }, depth === 1 ? 7 : 5);
         m.par = par ? par.rwp : null; seen.set(id, m);
-        const w = weights(m), last = w[w.length - 1];
+        const w = weights(m);
         if (w.some(v => !(v.wt > 0.3)) || m.phases.some(p => p.s < 3 * p.ds)) { m.dead = 1; continue; }
         if (par && par.rwp - m.rwp < (opt.gain || 0.03) * par.rwp * (1 + odd(q.P))) { m.dead = 1; continue; }
         if (hidden(m)) { m.dead = 1; continue; } // a phase with no peak of its own is only patching up the fit
