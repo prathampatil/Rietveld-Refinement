@@ -20,9 +20,11 @@ There is no server and no build step. GitHub Pages serves the `main` branch as i
 
 ## How the fit works
 
-Each phase's pattern is calculated from its crystal structure. The program refines scale, unit cell, peak width, preferred orientation, sample displacement and a smooth background by weighted least squares. Weight percent follows from scale, cell mass and cell volume. Atom positions and thermal motion stay fixed.
+Each phase's pattern is calculated from its crystal structure. The program refines scale, unit cell, peak width, the lean of low-angle peaks, preferred orientation, sample displacement and a smooth background by weighted least squares. Weight percent follows from scale, cell mass and cell volume. Atom positions and thermal motion stay fixed.
 
-In a mixture, a phase is accepted only if enough of the lines that no other phase hides are really in the data. A phase that rests on one or two lines is marked as uncertain, and the same answer without it is offered too.
+In a mixture, a phase is accepted only if enough of the lines that no other phase hides are really in the data. A phase that rests on one or two lines is marked as uncertain, and the same answer without it is offered too. When a phase's lines are there but at the wrong heights, preferred orientation is fitted before the phase is judged, so plate-like and needle-like grains are not mistaken for an absent phase.
+
+If the instrument has a graphite or germanium monochromator, choose it in step 1. It changes how the intensity falls with angle.
 
 ## How accurate the weight percent is
 
@@ -34,6 +36,7 @@ In a mixture, a phase is accepted only if enough of the lines that no other phas
 ## Limits
 
 - Crystalline phases only: amorphous content is not measured.
+- Preferred orientation is described with one axis per phase. In simulated mixtures with strong orientation (March-Dollase factor 0.4 to 0.5), 15 of 16 came back with the right phases.
 - Phases that absorb X-rays very differently can be off by 10 weight percent or more. The page warns about this, and corrects for it (Brindley's method, spherical particles) if you enter a particle size.
 - Crystallite size is a lower limit unless you load a LaB6 or silicon scan from the same instrument.
 - A glass hump is fitted as part of the background and reported, but its amount is not measured.

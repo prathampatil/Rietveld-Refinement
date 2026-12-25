@@ -6,6 +6,7 @@ They are working scripts with fixed paths: they expect a workspace at `/tmp/app`
 
 - `build.js`, `pack.js`: build the library and write the files in `data/`.
 - `bench.js`, `unk.js`, `blind.js`: weighed mixtures with elements given, the same with elements unknown, and heated reaction products.
+- `texture.js`: simulated mixtures in which one phase has strong preferred orientation.
 - `io.js`, `gsas/neg.js`: files that must be read, and files that must be refused.
 - `ui*.js`: browser tests.
 - `gsas/`: comparison with GSAS-II (`g.py` simulates and fits, `simtest.js`, `dump.js` and `cmp.py` compare), library audit and error-bar coverage.
