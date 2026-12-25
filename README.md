@@ -2,7 +2,7 @@
 
 Fits powder X-ray diffraction patterns in the browser: finds the phases, their weight percent, the quality of the fit, and which peak belongs to which phase.
 
-**Open the app: https://prathampatil.github.io/rietveld-refinement/**
+**Open the app: https://prathampatil.github.io/Rietveld-Refinement/**
 
 ![A fitted pattern of magnetite, hematite and wüstite, with the weight percent of each](preview.png)
 
