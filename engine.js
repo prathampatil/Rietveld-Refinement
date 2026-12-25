@@ -336,6 +336,19 @@ function likelyError(ph, um) { // ph: [{wt, dwt, mu, rho}] with wt before any co
   const c = microabsorption(ph, um || 3).wt;
   return ph.map((p, i) => { const w = um ? c[i] : p.wt; return Math.sqrt(0.0064 * w * (100 - w) + ((um ? 0.5 : 1) * (c[i] - p.wt)) ** 2 + (p.dwt || 0) ** 2); });
 }
+/* Amorphous content from a crystalline standard that was weighed into the sample. Amorphous matter has no lines, so the
+   standard comes out as a larger share of the crystalline part than was added, and the excess gives the amorphous part.
+   ph: [{wt, err}] as fitted, j: which phase is the standard, added: its weight percent in the mixture.
+   Returns weight percents in the sample as it was before the standard went in. The errors of two weight percents in one
+   fit are linked: when one is too high the others are too low, as in the error model above. */
+function amorphous(ph, j, added) {
+  const R = ph[j] && ph[j].wt / 100, a = added / 100; if (!(R > 0) || !(a > 0) || !(a < 1) || ph.length < 2) return null;
+  const k = a / R, rel = p => p.wt > 0 ? (p.err || 0) / p.wt : 0, total = 100 * (1 - k) / (1 - a), whole = total < 0 ? 100 / (100 - total) : 1;
+  return { std: j, added, found: 100 * R, total, err: Math.min(100, 100 * k * rel(ph[j]) / (1 - a)), phases: ph.map((p, i) => {
+    if (i === j) return null; const w = p.wt / 100, link = Math.min(1, Math.sqrt(w * R / Math.max(1e-9, (1 - w) * (1 - R)))), x = rel(p), y = rel(ph[j]);
+    const wt = 100 * w * k / (1 - a) * whole; return { wt, err: Math.min(100, wt * Math.sqrt(x * x + y * y + 2 * x * y * link)) };
+  }) };
+}
 const STANDARDS = {
   LaB6: { id: 'std:LaB6', f: 'LaB6', label: 'LaB6 standard', sg: 221, sym: 'Pm-3m', cell: [4.1569, 4.1569, 4.1569, 90, 90, 90], cod: 1, n: 9, els: ['La', 'B'], atoms: { La: [[0, 0, 0]], B: [[0.1995, 0.5, 0.5], [0.8005, 0.5, 0.5], [0.5, 0.1995, 0.5], [0.5, 0.8005, 0.5], [0.5, 0.5, 0.1995], [0.5, 0.5, 0.8005]] } },
   Si: { id: 'std:Si', f: 'Si', label: 'Silicon standard', sg: 227, sym: 'Fd-3m', cell: [5.43102, 5.43102, 5.43102, 90, 90, 90], cod: 1, n: 9, els: ['Si'], atoms: { Si: [[0, 0, 0], [0, .5, .5], [.5, 0, .5], [.5, .5, 0], [.25, .25, .25], [.25, .75, .75], [.75, .25, .75], [.75, .75, .25]] } },
@@ -482,7 +495,7 @@ function settle(m) {
   });
   return q;
 }
-/* Find and refine phase combinations. phases: candidate list. opt: {inst, max, tell(fraction, text), need:[ids]} */
+/* Find and refine phase combinations. phases: candidate list. opt: {inst, max, tell(fraction, text), need: ids of phases known to be in the sample} */
 function search(data, phases, opt) {
   const tell = opt.tell || (() => {}), maxP = opt.max || 4, d = thin(data, 0.035), m0 = startModel(d, opt.inst), nx = d.x.length;
   const base = baseline(d.x, d.y), pk = findPeaks(d, base).sort((a, b) => b.h - a.h).slice(0, 12), ws = pk.map(p => p.w).sort((a, b) => a - b);
@@ -491,7 +504,7 @@ function search(data, phases, opt) {
   tell(0.02, 'Calculating candidate patterns');
   const pool = phases.map((ph, i) => { const P = newPhase(ph, m0.src, m0.l1, d.x[nx - 1]); P.L = screenLines(P, m0); P.X = 0.35 * width; if (i % 25 === 0) tell(0.02 + 0.13 * i / phases.length, 'Calculating candidate patterns'); return P; }).filter(P => P.L.length);
   // How unlikely a phase is before looking at the data: rarely reported, unstable, or known only from calculation.
-  const odd = P => P.ph.own ? 0 : (P.ph.cod ? 0 : 0.7) + ((P.ph.n || 0) < 4 ? 0.4 : 0) + ((P.ph.eh || 0) > 0.04 && (P.ph.n || 0) < 10 ? 0.8 : 0)
+  const need = new Set(opt.need || []), odd = P => P.ph.own || need.has(P.ph.id) ? 0 : (P.ph.cod ? 0 : 0.7) + ((P.ph.n || 0) < 4 ? 0.4 : 0) + ((P.ph.eh || 0) > 0.04 && (P.ph.n || 0) < 10 ? 0.8 : 0)
     + (P.ph.els.length === 1 && REACTIVE.has(P.ph.els[0]) ? 2 : 0); // these metals do not survive in air as powders
   const prior = P => 1 / (1 + 0.06 * odd(P));
   const rank = (resid, skip) => {
@@ -538,12 +551,12 @@ function search(data, phases, opt) {
   list = picked;
   const res = list.map((m, i) => { tell(0.8 + 0.2 * i / list.length, `Refining answer ${i + 1} of ${list.length}`); const q = finish(data, m, i < 2 || opt.full); q.also = m.also; return q; });
   // A phase resting on one or two lines is doubtful: offer the same answer without it, and rank that first unless the fit gets clearly worse.
-  const doubt = m => m.phases.length < 2 ? 0 : m.phases.filter((p, j) => diagnostics(m, j).verdict !== 'strong').length, frail = m => m.phases.length < 2 ? [] : m.phases.map((p, j) => [diagnostics(m, j), j, weights(m)[j].wt]).filter(v => v[0].verdict !== 'strong' || opt.wide && v[2] < 5).sort((a, b) => a[0].share * a[0].hit - b[0].share * b[0].hit), id = m => m.phases.map(p => p.ph.id).sort().join('+');
+  const doubt = m => m.phases.length < 2 ? 0 : m.phases.filter((p, j) => diagnostics(m, j).verdict !== 'strong').length, lacks = m => [...need].some(i => !m.phases.some(p => p.ph.id === i)), frail = m => m.phases.length < 2 ? [] : m.phases.map((p, j) => [diagnostics(m, j), j, weights(m)[j].wt]).filter(v => !need.has(m.phases[v[1]].ph.id)).filter(v => v[0].verdict !== 'strong' || opt.wide && v[2] < 5).sort((a, b) => a[0].share * a[0].hit - b[0].share * b[0].hit), id = m => m.phases.map(p => p.ph.id).sort().join('+');
   for (const m of res.slice(0, 3)) {
     let q = m; for (let bad; (bad = frail(q)[0]);) { const t = copy(q); t.phases.splice(bad[1], 1); q = finish(data, t, true); if (!res.some(v => id(v) === id(q))) res.push(q); }
   }
   // Misfit beyond counting noise is what a phase has to explain, so a small phase in a clean pattern still gets its place.
-  const excess = m => data.counts ? Math.sqrt(Math.max(m.rwp ** 2 - 0.9 * m.rexp ** 2, 0.01 * m.rwp ** 2)) : m.rwp, final = m => score(m) / m.rwp * excess(m) * 1.2 ** doubt(m) * (opt.wide ? 1.03 ** new Set(m.phases.flatMap(p => p.ph.els)).size : 1), // with no elements given, fewer elements is the likelier answer
+  const excess = m => data.counts ? Math.sqrt(Math.max(m.rwp ** 2 - 0.9 * m.rexp ** 2, 0.01 * m.rwp ** 2)) : m.rwp, final = m => score(m) / m.rwp * excess(m) * 1.2 ** (doubt(m) + lacks(m)) * (opt.wide ? 1.03 ** new Set(m.phases.flatMap(p => p.ph.els)).size : 1), // with no elements given, fewer elements is the likelier answer
     sure = res.filter(m => !hidden(m)); return (sure.length ? sure : res).sort((a, b) => final(a) - final(b)).slice(0, opt.answers || 5);
 }
 /* No elements given. Rank the whole library by how much of the pattern each phase could explain, search among the
@@ -698,6 +711,6 @@ function parseCif(text, name) {
   if (sg >= 143 && sg <= 167 && Math.abs(cell[5] - 120) > 0.5) throw Error('This CIF uses rhombohedral axes. Export it with hexagonal axes.');
   return { id: 'cif:' + (name || f) + ':' + cell[0], f, label: kv['_chemical_name_mineral'] && kv['_chemical_name_mineral'] !== '?' ? kv['_chemical_name_mineral'] : f, sg: guess, sym: sym || '', cell, atoms, at, ops, cod: 1, src: `your file ${name || ''}`, own: 1, n: 5, eh: 0 };
 }
-root.XRD = { likelyError, countFormula, hiddenH, diagnostics, microabsorption, tau, calibrate, STANDARDS, support, evidence, guess, SOURCES, setScattering, reflections, recip, prepare, baseline, findPeaks, search, fitChosen, refine, report, weights, parsePattern, parseCif, openLibrary, massOf, expand, newPhase, startModel, profile, systemOf, lines, screener, screenLines, finish, thin };
+root.XRD = { likelyError, amorphous, countFormula, hiddenH, diagnostics, microabsorption, tau, calibrate, STANDARDS, support, evidence, guess, SOURCES, setScattering, reflections, recip, prepare, baseline, findPeaks, search, fitChosen, refine, report, weights, parsePattern, parseCif, openLibrary, massOf, expand, newPhase, startModel, profile, systemOf, lines, screener, screenLines, finish, thin };
 };
 globalThis.XRD_FACTORY(globalThis);
