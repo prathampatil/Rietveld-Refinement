@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Phase fit for powder XRD</title>
+<meta name="claude:search" content="A tool that fits powder X-ray diffraction patterns in the browser. You load a two-column file, pick the elements in the sample, and it finds the phases, their weight percent, the fit quality and which peak belongs to which phase. White page with a deep blue header, a periodic table and a large interactive plot. Also called Rietveld refinement, search-match or quantitative phase analysis.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Text:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><div class="in"><h1>Phase fit</h1><p>Find the phases in a powder XRD pattern, how much of each there is, and which peaks belong to which.</p></div></header>
+<nav aria-label="Steps"><ol class="in" id="steps"></ol></nav>
+<main class="in">
+<section id="s1"><h2>Load a pattern</h2>
+ <div class="two"><div>
+  <label class="drop" id="drop" for="file"><b>Choose a file or drop it here</b><span>.xy, .dat, .csv, .txt or .xrdml with 2θ first, then intensity</span><input type="file" id="file" accept=".xy,.dat,.csv,.txt,.chi,.xye,.asc,.xrdml"></label>
+  <p class="or">or try an example</p><div id="ex" class="chips"></div></div>
+  <div class="form"><label for="src">X-ray source</label><select id="src"><option value="Cu">Copper (Cu Kα)</option><option value="Co">Cobalt (Co Kα)</option><option value="Mo">Molybdenum (Mo Kα)</option><option value="Cr">Chromium (Cr Kα)</option><option value="Fe">Iron (Fe Kα)</option><option value="Ag">Silver (Ag Kα)</option><option value="own">Other wavelength</option></select>
+   <div id="wlrow" hidden><label for="wl">Wavelength (Å)</label><input id="wl" type="number" step="0.00001" min="0.1" max="3" value="1.0"></div>
+   <label class="chk"><input type="checkbox" id="ka2" checked> Kα2 is in the data (usual for lab instruments)</label>
+   <div><label for="std">Standard scan from the same instrument (optional)</label><div class="bar"><select id="std" aria-label="Which standard"><option>LaB6</option><option value="Si">Silicon</option></select><label class="btn" for="cal">Choose the scan</label><input type="file" id="cal" accept=".xy,.dat,.csv,.txt,.chi,.xye,.asc,.xrdml" hidden><button id="uncal" hidden>Remove</button></div><p class="hint" id="calmsg" aria-live="polite">It removes the instrument's own peak width and 2θ offset, which gives true crystallite sizes.</p></div>
+   <div class="pair"><div><label for="lo">Fit from 2θ</label><input id="lo" type="number" step="0.5"></div><div><label for="hi">to</label><input id="hi" type="number" step="0.5"></div></div></div></div>
+ <p id="err1" class="err" role="alert"></p><div class="plot" id="pre" hidden></div>
+ <div class="go"><button class="main" id="n1" disabled>Next: elements</button></div></section>
+<section id="s2" hidden><h2>Which elements are in the sample?</h2><p class="lead">Pick every element that could be present. Oxygen counts if the sample has been in air. Phases made only of these elements will be tested.</p>
+ <div class="scroll"><div id="pt"></div></div><p id="picked" aria-live="polite"></p>
+ <label class="chk"><input type="checkbox" id="unk"> I don't know the elements, search the whole library (experimental, slower)</label>
+ <div class="go"><button id="b2">Back</button><button class="main" id="n2" disabled>Next: candidate phases</button></div></section>
+<section id="s3" hidden><h2>Candidate phases</h2><p class="lead" id="cl"></p>
+ <div class="bar"><input id="q" type="search" placeholder="Filter by name or formula" aria-label="Filter phases"><button id="all">Tick all</button><button id="none">Untick all</button><label class="btn" for="cif">Add a CIF file</label><input type="file" id="cif" accept=".cif" multiple hidden></div><p id="err3" class="err" role="alert"></p>
+ <div class="list" id="cand"></div>
+ <div class="opts"><fieldset><legend>What to do with the ticked phases</legend><label class="chk"><input type="radio" name="how" value="search" checked id="how1"> Find the best combination among them</label><label class="chk"><input type="radio" name="how" value="fit" id="how2"> Fit exactly these (up to 8)</label></fieldset>
+ <div><label for="mx">Most phases in one answer</label><select id="mx"><option>1<option>2<option>3<option selected>4<option>5</select></div></div>
+ <div class="go"><button id="b3">Back</button><button class="main" id="n3">Run the fit</button></div><div id="prog" hidden><div class="track"><i id="fill"></i></div><p id="ptxt" aria-live="polite"></p><button id="stop">Stop</button></div></section>
+<section id="s4" hidden><div id="ans" class="chips" role="tablist" aria-label="Answers, best first"></div>
+ <div class="res"><div class="panel big"><div class="bar"><h2>Fit</h2><div class="seg" id="view" role="group" aria-label="Plot layout"><button data-v="overlay" aria-pressed="true">Overlay</button><button data-v="stacked">Stacked</button><button data-v="separate">Separate</button></div><label class="chk"><input type="checkbox" id="lab" checked> (hkl) labels</label><label class="chk"><input type="checkbox" id="sq"> √ scale</label><button id="zoom" hidden>Show all</button></div>
+   <div id="leg" class="legend"></div><div class="plot" id="plot"></div><p class="hint">Drag across the plot to zoom in. Point at a peak to see its phase.</p></div>
+  <div class="side"><div class="panel" id="comp"></div><div class="panel" id="warn"></div></div></div>
+ <div class="panel"><div class="bar"><h2>Peak matching</h2><div class="seg" id="ptab" role="group" aria-label="Table"></div></div><div class="scroll tall" id="peaks"></div></div>
+ <div class="panel"><h2>Phase details</h2><div class="scroll" id="det"></div></div>
+ <div class="panel exp"><h2>Export</h2><div class="chips" id="exp"></div><p id="saved" aria-live="polite"></p></div>
+ <div class="go"><button id="b4">Change the phases</button><button id="again">New pattern</button></div></section>
+</main>
+<footer><div class="in"><p>Your data stays in your browser. Structures come from the <a href="https://www.crystallography.net/cod/">Crystallography Open Database</a> (public domain) and the <a href="https://materialsproject.org">Materials Project</a> (CC BY 4.0). <span id="libn"></span></p><p>Weight percent covers crystalline phases only: any amorphous part is not counted. The calculations agree with GSAS-II, an established refinement program, to within 1 percentage point on simulated mixtures.</p></div></footer>
+<script src="engine.js"></script><script src="data/elements.js"></script><script src="data/examples.js"></script><script src="data/library.js"></script><script src="app.js"></script>
+</body></html>

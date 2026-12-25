@@ -1,0 +1,2 @@
+const fs=require('fs');require('../src/engine.js');XRD.setScattering(JSON.parse(fs.readFileSync('/tmp/app/sf.json')));const lib=XRD.openLibrary(JSON.parse(fs.readFileSync('/tmp/app/library.json')));
+const P=XRD.newPhase(lib.find(q=>q.label==='Magnetite'),'Cu',1.540593,70),m={src:'Cu',l1:1.540593,l2:1.5444,mono:0,zero:0,disp:0};const L=XRD.lines(m,P),t=Math.max(...L.map(q=>q.I));console.log(L.map(q=>[q.tt.toFixed(2),(100*q.I/t).toFixed(1),q.r.hkl.join('')]).join(' | '))
