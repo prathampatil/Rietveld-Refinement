@@ -249,5 +249,5 @@ $('exp').onclick = async e => {
 $('b4').onclick = () => go(3); $('again').onclick = () => { S.res = null; S.raw = null; $('n1').disabled = true; go(1); };
 let tm; const ro = new ResizeObserver(() => { clearTimeout(tm); tm = setTimeout(() => S.step === 4 ? draw() : S.step === 1 && preview(), 60); }); ro.observe($('plot')); ro.observe(document.querySelector('main'));
 $('libn').textContent = `${libs.length} phases, ${libs.filter(p => p.cod).length} with measured structures.`;
-table(); $('ex').querySelector('button').click();
+document.querySelector('main').inert = false; table(); $('ex').querySelector('button').click();
 }

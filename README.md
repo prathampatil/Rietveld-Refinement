@@ -2,13 +2,18 @@
 
 Fits powder X-ray diffraction patterns in the browser: finds the phases, their weight percent, the quality of the fit, and which peak belongs to which phase.
 
-There is no server and no build step. Open `index.html` by double-clicking it, or put this folder on GitHub Pages. Patterns never leave the browser.
+**Open the app: https://prathampatil.github.io/rietveld-refinement/**
+
+![A fitted pattern of magnetite, hematite and wüstite, with the weight percent of each](preview.png)
+
+There is no server and no build step. GitHub Pages serves the `main` branch as it is, so a change merged there goes live within a few minutes. To run it offline, download this folder and double-click `index.html`. Patterns never leave the browser.
 
 | File | What it does |
 |---|---|
 | `index.html`, `style.css` | The page. Colours and fonts are set at the top of `style.css`. |
 | `app.js` | The four steps, the plot, the tables and the exports. |
 | `engine.js` | The calculations: reading files, calculated patterns, phase search and refinement. Runs in a background worker. |
+| `icon.svg`, `preview.png` | The browser tab icon and the picture shown when the link is shared. |
 | `data/library.js` | The structures, one per line. |
 | `data/elements.js` | Mass, X-ray form factor and dispersion of each element. |
 | `data/examples.js` | The example patterns. |

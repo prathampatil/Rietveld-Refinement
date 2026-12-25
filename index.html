@@ -2,11 +2,18 @@
 <html lang="en"><head><meta charset="utf-8"><title>Phase fit for powder XRD</title>
 <meta name="claude:search" content="A tool that fits powder X-ray diffraction patterns in the browser. You load a two-column file, pick the elements in the sample, and it finds the phases, their weight percent, the fit quality and which peak belongs to which phase. White page with a deep blue header, a periodic table and a large interactive plot. Also called Rietveld refinement, search-match or quantitative phase analysis.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Load a powder XRD scan and get the phases, their weight percent, the goodness of fit and which peak belongs to which phase. Free, and your data stays in your browser.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://prathampatil.github.io/rietveld-refinement/"><meta property="og:title" content="Phase fit for powder XRD">
+<meta property="og:description" content="Load a powder XRD scan and get the phases, their weight percent, the goodness of fit and which peak belongs to which phase. Free, and your data stays in your browser.">
+<meta property="og:image" content="https://prathampatil.github.io/rietveld-refinement/preview.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A fitted pattern of magnetite, hematite and wüstite, with the weight percent of each">
+<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0b1f4b">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Text:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css"></head><body>
 <header><div class="in"><h1>Phase fit</h1><p>Find the phases in a powder XRD pattern, how much of each there is, and which peaks belong to which.</p></div></header>
-<nav aria-label="Steps"><ol class="in" id="steps"></ol></nav>
-<main class="in">
+<nav aria-label="Steps"><ol class="in" id="steps"><li id="boot">Loading the crystal structures…</li></ol></nav>
+<noscript><p class="in err">This app does its calculations in your browser and needs JavaScript. Please turn it on and reload.</p></noscript>
+<main class="in" inert>
 <section id="s1"><h2>Load a pattern</h2>
  <div class="two"><div>
   <label class="drop" id="drop" for="file"><b>Choose a file or drop it here</b><span>.xy, .dat, .csv, .txt or .xrdml with 2θ first, then intensity</span><input type="file" id="file" accept=".xy,.dat,.csv,.txt,.chi,.xye,.asc,.xrdml"></label>
@@ -37,6 +44,6 @@
  <div class="panel exp"><h2>Export</h2><div class="chips" id="exp"></div><p id="saved" aria-live="polite"></p></div>
  <div class="go"><button id="b4">Change the phases</button><button id="again">New pattern</button></div></section>
 </main>
-<footer><div class="in"><p>Your data stays in your browser. Structures come from the <a href="https://www.crystallography.net/cod/">Crystallography Open Database</a> (public domain) and the <a href="https://materialsproject.org">Materials Project</a> (CC BY 4.0). <span id="libn"></span></p><p>Weight percent covers crystalline phases only: any amorphous part is not counted. The calculations agree with GSAS-II, an established refinement program, to within 1 percentage point on simulated mixtures.</p></div></footer>
+<footer><div class="in"><p>Your data stays in your browser. Structures come from the <a href="https://www.crystallography.net/cod/">Crystallography Open Database</a> (public domain) and the <a href="https://materialsproject.org">Materials Project</a> (CC BY 4.0). <span id="libn"></span></p><p>Weight percent covers crystalline phases only: any amorphous part is not counted. The calculations agree with GSAS-II, an established refinement program, to within 1 percentage point on simulated mixtures.</p><p><a href="https://github.com/prathampatil/rietveld-refinement#readme">How it works and its limits</a> · <a href="https://github.com/prathampatil/rietveld-refinement">Source code</a> · <a href="https://github.com/prathampatil/rietveld-refinement/issues">Report a problem</a></p></div></footer>
 <script src="engine.js"></script><script src="data/elements.js"></script><script src="data/examples.js"></script><script src="data/library.js"></script><script src="app.js"></script>
 </body></html>
