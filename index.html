@@ -21,8 +21,9 @@
   <div class="form"><label for="src">X-ray source</label><select id="src"><option value="Cu">Copper (Cu Kα)</option><option value="Co">Cobalt (Co Kα)</option><option value="Mo">Molybdenum (Mo Kα)</option><option value="Cr">Chromium (Cr Kα)</option><option value="Fe">Iron (Fe Kα)</option><option value="Ag">Silver (Ag Kα)</option><option value="own">Other wavelength</option></select>
    <div id="wlrow" hidden><label for="wl">Wavelength (Å)</label><input id="wl" type="number" step="0.00001" min="0.1" max="3" value="1.0"></div>
    <label class="chk"><input type="checkbox" id="ka2" checked> Kα2 is in the data (usual for lab instruments)</label>
+   <label for="mono">Monochromator crystal</label><select id="mono"><option value="">None, or a filter (most instruments)</option><option value="graphite">Graphite</option><option value="germanium">Germanium (111)</option></select>
    <div><label for="std">Standard scan from the same instrument (optional)</label><div class="bar"><select id="std" aria-label="Which standard"><option>LaB6</option><option value="Si">Silicon</option></select><label class="btn" for="cal">Choose the scan</label><input type="file" id="cal" accept=".xy,.dat,.csv,.txt,.chi,.xye,.asc,.xrdml" hidden><button id="uncal" hidden>Remove</button></div><p class="hint" id="calmsg" aria-live="polite">It removes the instrument's own peak width and 2θ offset, which gives true crystallite sizes.</p></div>
-   <div class="pair"><div><label for="lo">Fit from 2θ</label><input id="lo" type="number" step="0.5"></div><div><label for="hi">to</label><input id="hi" type="number" step="0.5"></div></div></div></div>
+   <div class="pair"><div><label for="lo">Fit from 2θ</label><input id="lo" type="number" step="0.01"></div><div><label for="hi">to</label><input id="hi" type="number" step="0.01"></div></div></div></div>
  <p id="err1" class="err" role="alert"></p><div class="plot" id="pre" hidden></div>
  <div class="go"><button class="main" id="n1" disabled>Next: elements</button></div></section>
 <section id="s2" hidden><h2>Which elements are in the sample?</h2><p class="lead">Pick every element that could be present. Oxygen counts if the sample has been in air. Phases made only of these elements will be tested.</p>
@@ -30,14 +31,14 @@
  <label class="chk"><input type="checkbox" id="unk"> I don't know the elements, search the whole library (experimental, slower)</label>
  <div class="go"><button id="b2">Back</button><button class="main" id="n2" disabled>Next: candidate phases</button></div></section>
 <section id="s3" hidden><h2>Candidate phases</h2><p class="lead" id="cl"></p>
- <div class="bar"><input id="q" type="search" placeholder="Filter by name or formula" aria-label="Filter phases"><button id="all">Tick all</button><button id="none">Untick all</button><label class="btn" for="cif">Add a CIF file</label><input type="file" id="cif" accept=".cif" multiple hidden></div><p id="err3" class="err" role="alert"></p>
+ <div class="bar"><input id="q" type="search" placeholder="Filter by name or formula" aria-label="Filter phases"><button id="all">Tick all</button><button id="none">Untick all</button><span class="hint" id="nt" aria-live="polite"></span><label class="btn" for="cif">Add a CIF file</label><input type="file" id="cif" accept=".cif" multiple hidden></div><p id="err3" class="err" role="alert"></p>
  <div class="list" id="cand"></div>
  <div class="opts"><fieldset><legend>What to do with the ticked phases</legend><label class="chk"><input type="radio" name="how" value="search" checked id="how1"> Find the best combination among them</label><label class="chk"><input type="radio" name="how" value="fit" id="how2"> Fit exactly these (up to 8)</label></fieldset>
  <div><label for="mx">Most phases in one answer</label><select id="mx"><option>1<option>2<option>3<option selected>4<option>5</select></div></div>
  <div class="go"><button id="b3">Back</button><button class="main" id="n3">Run the fit</button></div><div id="prog" hidden><div class="track"><i id="fill"></i></div><p id="ptxt" aria-live="polite"></p><button id="stop">Stop</button></div></section>
 <section id="s4" hidden><div id="ans" class="chips" role="tablist" aria-label="Answers, best first"></div>
  <div class="res"><div class="panel big"><div class="bar"><h2>Fit</h2><div class="seg" id="view" role="group" aria-label="Plot layout"><button data-v="overlay" aria-pressed="true">Overlay</button><button data-v="stacked">Stacked</button><button data-v="separate">Separate</button></div><label class="chk"><input type="checkbox" id="lab" checked> (hkl) labels</label><label class="chk"><input type="checkbox" id="sq"> √ scale</label><button id="zoom" hidden>Show all</button></div>
-   <div id="leg" class="legend"></div><div class="plot" id="plot"></div><p class="hint">Drag across the plot to zoom in. Point at a peak to see its phase.</p></div>
+   <div id="leg" class="legend"></div><div class="plot" id="plot"></div><p class="hint">Drag across the plot to zoom in. Point at a peak to see its phase. Choose a 2θ value under Peak matching to zoom in on that peak.</p></div>
   <div class="side"><div class="panel" id="comp"></div><div class="panel" id="warn"></div></div></div>
  <div class="panel"><div class="bar"><h2>Peak matching</h2><div class="seg" id="ptab" role="group" aria-label="Table"></div></div><div class="scroll tall" id="peaks"></div></div>
  <div class="panel"><h2>Phase details</h2><div class="scroll" id="det"></div></div>

@@ -28,3 +28,4 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding-
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 .um{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.um label{display:block;font-size:15px;margin-bottom:4px}.um input{width:110px}.form .bar{margin-bottom:0}.form .bar select{width:auto;flex:1 1 110px}.form label.btn{display:inline-flex;margin:0;font-size:inherit}
+.at{min-height:0;padding:0 2px;border:0;background:none;color:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--mut);font-variant-numeric:inherit}tr[data-x]{cursor:pointer}tr[data-x]:hover{background:var(--soft)}

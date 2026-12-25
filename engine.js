@@ -25,6 +25,13 @@ const FREE = { cubic: [[0, 1, 2]], tetragonal: [[0, 1], [2]], hexagonal: [[0, 1]
 function systemOf(sg) {
   return sg >= 195 ? 'cubic' : sg >= 143 ? 'hexagonal' : sg >= 75 ? 'tetragonal' : sg >= 16 ? 'orthorhombic' : sg >= 3 ? 'monoclinic' : 'triclinic';
 }
+/* Which cell lengths and angles may change. A monoclinic cell has one free angle: usually beta, but some structures are
+   described with gamma or alpha as the free one. */
+function freeOf(ph) {
+  const sys = systemOf(ph.sg); if (sys !== 'monoclinic') return FREE[sys];
+  const off = j => Math.abs(ph.cell[j] - 90), j = [4, 5, 3].reduce((a, b) => off(b) > off(a) + 0.005 ? b : a);
+  return [[0], [1], [2], [off(j) < 0.005 && /^[A-Z]11[^1]/.test(ph.sym || '') ? 5 : j]];
+}
 /* phase: {name, f, sg, sym, cell[6], atoms:{El:[[x,y,z,occ?],...]}} with every atom of the unit cell listed */
 function massOf(ph) {
   let m = 0;
@@ -54,20 +61,24 @@ function niceHkl(sys, m) { // the member a crystallographer would write for the 
   c.sort((p, q) => neg(p) - neg(q) || (sys === 'cubic' ? (q[0] - p[0]) || (q[1] - p[1]) : sys === 'orthorhombic' || sys === 'monoclinic' || sys === 'triclinic' ? 0 : (q[0] >= q[1]) - (p[0] >= p[1])) || q[0] - p[0] || q[1] - p[1]);
   return c[0];
 }
-/* Reflection families with structure factors. Families are grouped by equal d-spacing under the lattice symmetry. */
+/* Reflection families with structure factors. A family holds the reflections that share a d-spacing and go on sharing it
+   when the cell is refined. In a cell that only looks more symmetric (monoclinic with beta = 90, orthorhombic with a = b)
+   some lines coincide at first and must be free to separate, so the spacing is compared in a slightly strained cell too. */
+const STRAIN = [0.004, -0.003, 0.0055, 0.002, -0.0045, 0.0035];
 function reflections(ph, src, dmin, B = 0.5) {
-  const sys = systemOf(ph.sg), { V, G } = recip(ph.cell), qmax = 1 / (dmin * dmin);
+  const sys = systemOf(ph.sg), free = freeOf(ph), { V, G } = recip(ph.cell), qmax = 1 / (dmin * dmin), bent = ph.cell.slice(), id = q => Math.round(Math.log(q) * 2e5);
+  free.forEach((ix, i) => ix.forEach(j => { bent[j] *= 1 + STRAIN[i]; })); const G2 = recip(bent).G;
   const H = Math.floor(ph.cell[0] / dmin), K = Math.floor(ph.cell[1] / dmin), L = Math.floor(ph.cell[2] / dmin);
   const els = Object.keys(ph.atoms), groups = new Map();
   for (let h = 0; h <= H; h++) for (let k = h ? -K : 0; k <= K; k++) for (let l = h || k ? -L : 1; l <= L; l++) {
     const q = q2(G, h, k, l);
     if (q > qmax || q < 1e-5) continue;
-    const key = Math.round(Math.log(q) * 2e5);
-    const g = groups.get(key) || groups.get(key - 1) || groups.get(key + 1);
-    if (g) g.m.push([h, k, l]); else groups.set(key, { q, m: [[h, k, l]] });
+    const key = id(q), key2 = id(q2(G2, h, k, l)); let g = null;
+    for (let i = -1; i < 2 && !g; i++) g = (groups.get(key + i) || []).find(v => Math.abs(v.key2 - key2) < 2);
+    if (g) g.m.push([h, k, l]); else { if (!groups.has(key)) groups.set(key, []); groups.get(key).push({ q, key2, m: [[h, k, l]] }); }
   }
   const out = [];
-  for (const g of groups.values()) {
+  for (const g of [...groups.values()].flat()) {
     const s2 = g.q / 4, dw = Math.exp(-2 * B * s2);
     const fs = els.map(e => {
       const c = SF[e].c, d = (SF[e].d[src] || [0, 0]);
@@ -99,17 +110,17 @@ function reflections(ph, src, dmin, B = 0.5) {
       if (fam.size > 1) r.alt = [...fam].filter(s => s !== r.hkl.map(Math.abs).sort((a, b) => b - a).join(' ')).map(s => s.split(' ').map(Number));
     }
   }
-  return { refl: keep, V, M: massOf(ph), sys };
+  return { refl: keep, V, M: massOf(ph), sys, free };
 }
 
 /* ---------- pattern model ---------- */
-/* model = {src, l1, l2, r2 (Ka2/Ka1), mono, x, y, w, bg:[...], zero, disp, W, U, phases:[{ph, R, s, e[], X, Y, md, ax}]} */
+/* model = {src, l1, l2, r2 (Ka2/Ka1), mono, x, y, w, bg:[...], zero, disp, W, U, asym, phases:[{ph, R, s, e[], X, Y, md, ax}]} */
 function lp(tt, mono) { // Lorentz-polarisation for flat-plate geometry
   const t = tt * RAD / 2, c2 = Math.cos(2 * t) ** 2, A = mono ? Math.cos(mono * RAD) ** 2 : 1;
   return (1 + A * c2) / ((1 + A) * Math.sin(t) ** 2 * Math.cos(t));
 }
 function cellNow(p) {
-  const c = p.ph.cell.slice(), fr = FREE[p.R.sys];
+  const c = p.ph.cell.slice(), fr = p.R.free;
   fr.forEach((ix, i) => ix.forEach(j => { c[j] = p.ph.cell[j] * (1 + p.e[i]); }));
   return c;
 }
@@ -150,8 +161,10 @@ function profile(m, p, out, cutoff = 14) {
       if (c) { const s = Math.sin(q.th) * m.l2 / m.l1; if (s >= 1) continue; pos += 2 * (Math.asin(s) - q.th) / RAD; I *= m.r2; }
       if (pos + w < x[0] || pos - w > x[n - 1]) continue;
       let lo = 0, hi = n; const a = pos - w; while (lo < hi) { const j = (lo + hi) >> 1; if (x[j] < a) lo = j + 1; else hi = j; }
-      const kg = 4 * Math.LN2 / (f * f), kl = 4 / (f * f), ag = I * (1 - eta) * 2 * Math.sqrt(Math.LN2 / Math.PI) / f, al = I * eta * 2 / (Math.PI * f), e = pos + w;
-      for (let i = lo; i < n && x[i] <= e; i++) { const d = x[i] - pos, d2 = d * d, g = kg * d2; out[i] += al / (1 + kl * d2) + (g < 30 ? ag * Math.exp(-g) : 0); }
+      // Axial divergence stretches low-angle peaks towards low 2theta. The Lorentzian keeps its full area within the cutoff.
+      const skew = m.asym && q.th < Math.PI / 4 ? Math.min(0.6, m.asym / Math.tan(2 * q.th)) : 0, left = 1 / (1 + skew), right = 1 / (1 - skew);
+      const kg = 4 * Math.LN2 / (f * f), kl = 4 / (f * f), ag = I * (1 - eta) * 2 * Math.sqrt(Math.LN2 / Math.PI) / f, al = I * eta / (f * Math.atan(2 * w / f)), e = pos + w;
+      for (let i = lo; i < n && x[i] <= e; i++) { let d = x[i] - pos; d *= d < 0 ? left : right; const d2 = d * d, g = kg * d2; out[i] += al / (1 + kl * d2) + (g < 30 ? ag * Math.exp(-g) : 0); }
     }
   }
   return out;
@@ -181,7 +194,7 @@ function solve(A, b, n) { // Cholesky; returns [solution, inverse diagonal funct
   };
   return { x: run(b), run };
 }
-/* Levenberg-Marquardt refinement of a model. what: {cell, disp, W, U, X, Y, md} flags. */
+/* Levenberg-Marquardt refinement of a model. what: {cell, disp, W, U, asym, X, Y, md} flags. */
 function refine(m, what, iters = 8) {
   const n = m.x.length, P = m.phases.length;
   if (!m.T || m.T.length !== m.bg.length || m.T[0].length !== n) m.T = bgTerms(m);
@@ -192,6 +205,7 @@ function refine(m, what, iters = 8) {
   if (what.zero) add(m, 'zero', 2e-3, -0.3, 0.3, -1);
   if (what.W && !m.cal) add(m, 'W', 2e-4, 4e-4, 0.25, -1);
   if (what.U && !m.cal) add(m, 'U', 5e-4, 0, 0.2, -1);
+  if (what.asym && !m.cal) { m.asym ??= 0; add(m, 'asym', 4e-4, 0, 0.1, -1); }
   m.phases.forEach((p, i) => {
     par.push({ o: p, k: 's', ph: i, scale: 1, lo: 0, hi: Infinity });
     if (what.cell) p.e.forEach((_, j) => add(p.e, j, 1e-4, -(p.lim ?? 0.025), p.lim ?? 0.025, i));
@@ -207,8 +221,8 @@ function refine(m, what, iters = 8) {
     return c;
   };
   const cost = c => { let s = 0; for (let i = 0; i < n; i++) { const d = m.y[i] - c[i]; s += m.w[i] * d * d; } return s; };
-  let cur = total(Y), S = cost(cur), lam = 1e-3, cov = null, tmp = new Float64Array(n);
-  for (let it = 0; it < iters; it++) {
+  let cur = total(Y), S = cost(cur), lam = 1e-3, cov = null, end = false, tmp = new Float64Array(n);
+  for (let it = 0; it <= iters; it++) { // the last pass only measures the uncertainties, at the final parameters
     const J = par.map(q => {
       if (q.bg !== undefined) return m.T[q.bg];
       if (q.scale) return Y[q.ph];
@@ -223,6 +237,7 @@ function refine(m, what, iters = 8) {
       for (let c = 0; c <= a; c++) { const jc = J[c]; let t = 0; for (let i = 0; i < n; i++) t += wj[i] * jc[i]; A[a * np + c] = A[c * np + a] = t; }
     }
     const D = Float64Array.from({ length: np }, (_, a) => A[a * np + a] || 1);
+    if (end || it === iters) { cov = { A, D, np }; break; }
     let ok = false, S0 = S;
     for (let tr = 0; tr < 6 && !ok; tr++) {
       const N = new Float64Array(np * np), bb = new Float64Array(np); // scaled to unit diagonal
@@ -233,15 +248,18 @@ function refine(m, what, iters = 8) {
       const Y2 = m.phases.map(p => profile(m, p, new Float64Array(n))), c2 = total(Y2), S2 = cost(c2);
       if (S2 <= S * (1 + 1e-12)) { m.phases.forEach((_, j) => { Y[j] = Y2[j]; }); cur = c2; S = S2; lam = Math.max(lam / 8, 1e-7); ok = true; }
       else { par.forEach((q, a) => { q.o[q.k] = old[a]; }); lam *= 10; }
-      cov = { N, D, np };
     }
-    if (!ok || (S0 - S) / S0 < 1e-4) break;
+    if (!ok) { cov = { A, D, np }; break; } // nothing moved, so these are the final parameters
+    if ((S0 - S) / S0 < 1e-4) end = true;
   }
   let sy = 0; for (let i = 0; i < n; i++) sy += m.w[i] * m.y[i] ** 2;
   m.calc = cur; m.Y = Y; m.S = S; m.rwp = 100 * Math.sqrt(S / sy); m.rexp = 100 * Math.sqrt(Math.max(1, n - np) / sy); m.gof = m.rwp / m.rexp; m.np = np;
-  if (cov) { // standard uncertainties of the scale factors, inflated by the misfit
-    for (let a = 0; a < np; a++) cov.N[a * np + a] += 1e-8;
-    par.forEach((q, a) => { if (!q.scale) return; const e = new Float64Array(np); e[a] = 1; const z = solve(cov.N, e, np); q.o.ds = z ? Math.sqrt(Math.max(0, z.x[a]) / cov.D[a]) * Math.max(1, m.gof) : 0; });
+  if (cov) { // covariance of the scale factors, without the damping of the search and inflated by the misfit
+    const { A, D } = cov, N = new Float64Array(np * np), at = par.map((q, a) => q.scale ? a : -1).filter(a => a >= 0), k = Math.max(1, m.gof) ** 2;
+    for (let a = 0; a < np; a++) { for (let c = 0; c < np; c++) N[a * np + c] = A[a * np + c] / Math.sqrt(D[a] * D[c]); N[a * np + a] = 1 + 1e-8; }
+    const inv = solve(N, new Float64Array(np), np);
+    m.cov = at.map(a => { if (!inv) return at.map(() => 0); const e = new Float64Array(np); e[a] = 1; const z = inv.run(e); return at.map(c => z[c] / Math.sqrt(D[a] * D[c]) * k); });
+    m.phases.forEach((p, i) => { p.ds = Math.sqrt(Math.max(0, m.cov[i][i])); });
   }
   return m;
 }
@@ -249,7 +267,11 @@ function refine(m, what, iters = 8) {
 function weights(m) {
   const raw = m.phases.map(p => p.s * p.R.M / recip(cellNow(p)).V);
   const t = raw.reduce((a, b) => a + b, 0) || 1;
-  return m.phases.map((p, i) => { const f = raw[i] / t, r = p.s ? p.ds / p.s : 0; return { wt: 100 * f, dwt: 100 * f * (1 - f) * r + 100 * f * Math.sqrt(m.phases.reduce((s, q, j) => s + (j === i ? 0 : (raw[j] / t * (q.s ? q.ds / q.s : 0)) ** 2), 0)) }; });
+  const C = m.cov && m.cov.length === raw.length ? m.cov : m.phases.map((p, i) => m.phases.map((_, j) => i === j ? (p.ds || 0) ** 2 : 0)), f = raw.map(v => v / t), k = m.phases.map((p, i) => p.s ? f[i] / p.s : 0);
+  return f.map((v, i) => { // d f_i / d s_j = k_j (delta_ij - f_i); overlapping phases have strongly linked scales
+    const g = k.map((q, j) => q * ((i === j) - v)); let e = 0; for (let a = 0; a < g.length; a++) for (let b = 0; b < g.length; b++) e += g[a] * g[b] * C[a][b];
+    return { wt: 100 * v, dwt: 100 * Math.sqrt(Math.max(0, e)) };
+  });
 }
 /* ---------- data preparation ---------- */
 /* Evidence that phase j is really there: the share of its own intensity that no other phase hides, and
@@ -323,9 +345,9 @@ function calibrate(data, which, inst) {
   const d = thin(data, 0.012), m = startModel(d, { ...inst, cal: null }), base = baseline(d.x, d.y), P = newPhase(STANDARDS[which], m.src, m.l1, d.x[d.x.length - 1]);
   setBase(m, base, 6); const pk = m.pk = peaksOf(d, base), w0 = pk.map(p => p.w).sort((a, b) => a - b)[pk.length >> 1] || 0.1;
   m.W = (0.6 * w0) ** 2; P.X = 0.2 * w0; P.Y = 0.01; const f = screener(d, Float64Array.from(d.y, (v, i) => v - base[i]), w0)(screenLines(P, m), m.l1, 0.003, 0.0003);
-  P.s = f.s * w0 * 1.2; m.phases.push(P); refine(m, { disp: 1 }, 10); refine(m, { disp: 1, W: 1, X: 1 }, 12); refine(m, { zero: 1, disp: 1, W: 1, U: 1, X: 1, Y: 1 }, 25);
+  P.s = f.s * w0 * 1.2; m.phases.push(P); refine(m, { disp: 1 }, 10); refine(m, { disp: 1, W: 1, X: 1 }, 12); refine(m, { zero: 1, disp: 1, W: 1, U: 1, asym: 1, X: 1, Y: 1 }, 25);
   const g = diagnostics(m, 0);  if (g.hit < 5 || g.share < 0.8 || Math.abs(m.zero) > 0.29 || P.Y > 0.3 || m.rwp > 45) throw Error(`This scan does not look like ${which === 'Si' ? 'silicon' : 'LaB6'}. Check the standard and the X-ray source.`);
-  return { W: m.W, U: m.U, X0: P.X, Y0: P.Y, zero: m.zero, disp: m.disp, rwp: m.rwp, lines: g.hit, which, src: m.src, l1: m.l1, r2: m.r2 };
+  return { W: m.W, U: m.U, asym: m.asym, X0: P.X, Y0: P.Y, zero: m.zero, disp: m.disp, rwp: m.rwp, lines: g.hit, which, src: m.src, l1: m.l1, r2: m.r2 };
 }
 const peaksOf = (d, base) => findPeaks({ ...d, gain: d.gain / (d.k || 1) }, base);
 function prepare(x, y, opt = {}) {
@@ -402,7 +424,7 @@ function screener(d, resid, width, zero = 0) {
 function newPhase(ph, src, l1, x1) {
   const dmin = l1 / (2 * Math.sin(Math.min(89, x1 / 2 + 1.5) * RAD));
   const R = reflections(ph, src, dmin);
-  return { ph, R, s: 0, e: FREE[R.sys].map(() => 0), X: 0.05, Y: 0.05, md: 1, ax: null, lim: ph.cod ? 0.02 : 0.03 };
+  return { ph, R, s: 0, e: R.free.map(() => 0), X: 0.05, Y: 0.05, md: 1, ax: null, lim: ph.cod ? 0.02 : 0.03 };
 }
 function screenLines(P, m) {
   const V = P.R.V, all = P.R.refl.map(r => { const iq = Math.sqrt(r.q), s = iq * m.l1 / 2; return s < 0.999 ? { iq, I: r.F2 * lp(2 * Math.asin(s) / RAD, m.mono) / (V * V) * 1e-2 } : null; }).filter(Boolean);
@@ -419,7 +441,7 @@ function thin(d, step) { // merge neighbouring points so that the search stays q
 }
 function startModel(d, inst) {
   const s = SOURCES[inst.src] || SOURCES.Cu, l1 = inst.l1 || s.l1;
-  return { src: inst.src in SOURCES ? inst.src : 'Cu', l1, l2: inst.l2 || s.l2, r2: inst.r2 ?? 0.5, mono: inst.mono || 0, x: d.x, y: d.y, w: d.w, ...(inst.cal ? { cal: 1, zero: inst.cal.zero, W: inst.cal.W, U: inst.cal.U, X0: inst.cal.X0, Y0: inst.cal.Y0 } : { zero: 0, W: 0.006, U: 0 }), disp: 0, bg: new Array(8).fill(0), phases: [] };
+  return { src: inst.src in SOURCES ? inst.src : 'Cu', l1, l2: inst.l2 || s.l2, r2: inst.r2 ?? 0.5, mono: inst.mono || 0, x: d.x, y: d.y, w: d.w, ...(inst.cal ? { cal: 1, zero: inst.cal.zero, asym: inst.cal.asym || 0, W: inst.cal.W, U: inst.cal.U, X0: inst.cal.X0, Y0: inst.cal.Y0 } : { zero: 0, W: 0.006, U: 0 }), disp: 0, bg: new Array(8).fill(0), phases: [] };
 }
 const REACTIVE = new Set('Li Na K Rb Cs Ca Sr Ba La Ce Pr Nd Sm Eu Gd Yb'.split(' '));
 const mainWidth = (m, p) => { let b = null; for (const q of lines(m, p)) if (q.tt < 100 && (!b || q.I > b.I)) b = q; return b ? widths(m, p, b.th)[0] : 0; };
@@ -447,6 +469,19 @@ function addHumps(m, all) {
   }
   return m;
 }
+/* Preferred orientation of phase i: each likely plate or needle axis is tried, and kept if the misfit falls clearly. */
+function orient(m, i, need) {
+  let b = m; for (const ax of AXES[m.phases[i].R.sys]) { const t = copy(m); t.phases[i].ax = ax; t.phases[i].md = 0.9; refine(t, { md: 1 }, 5); if (t.rwp < b.rwp * need) { b = t; need = 0.96; } }
+  return b;
+}
+/* A phase with strong texture has its lines at the wrong heights, so it looks absent until the texture is fitted. */
+function settle(m) {
+  let q = m; m.phases.forEach((p, i) => {
+    const e = evidence(q, i); if (p.ax || e.own < 0.2 || e.clear > 0.3 && diagnostics(q, i).verdict !== 'weak') return;
+    const t = orient(q, i, 0.85); if (t !== q) q = refine(t, { cell: 1, disp: 1, X: 1, md: 1 }, 5);
+  });
+  return q;
+}
 /* Find and refine phase combinations. phases: candidate list. opt: {inst, max, tell(fraction, text), need:[ids]} */
 function search(data, phases, opt) {
   const tell = opt.tell || (() => {}), maxP = opt.max || 4, d = thin(data, 0.035), m0 = startModel(d, opt.inst), nx = d.x.length;
@@ -473,13 +508,15 @@ function search(data, phases, opt) {
       for (const q of c) {
         const id = [...have, q.P.ph.id].sort().join('+'); done++;
         if (seen.has(id)) continue;
-        const m = par ? copy(par) : copy(m0), P = { ...q.P, e: q.P.e.map((_, i) => FREE[q.P.R.sys][i][0] < 3 ? q.e : 0), s: q.s * width * 1.2 };
+        const m = par ? copy(par) : copy(m0), P = { ...q.P, e: q.P.e.map((_, i) => q.P.R.free[i][0] < 3 ? q.e : 0), s: q.s * width * 1.2 };
         m.phases.push(P); refine(m, { cell: 1, disp: depth > 1, X: 1 }, depth === 1 ? 7 : 5);
         m.par = par ? par.rwp : null; seen.set(id, m);
-        const w = weights(m), last = w[w.length - 1];
+        const w = weights(m);
         if (w.some(v => !(v.wt > 0.3)) || m.phases.some(p => p.s < 3 * p.ds)) { m.dead = 1; continue; }
         if (par && par.rwp - m.rwp < (opt.gain || 0.03) * par.rwp * (1 + odd(q.P))) { m.dead = 1; continue; }
-        if (hidden(m)) { m.dead = 1; continue; } // a phase with no peak of its own is only patching up the fit
+        if (hidden(m)) { // a phase with no peak of its own is only patching up the fit
+          const t = settle(m); if (t === m || hidden(t)) { m.dead = 1; continue; } Object.assign(m, t);
+        }
         next.push(m);
         tell(Math.min(0.8, 0.15 + 0.65 * (depth - 1 + next.length / 28) / maxP), `Testing ${m.phases.map(p => p.ph.label || p.ph.f).join(' + ')}`);
       }
@@ -543,13 +580,12 @@ const AXES = { cubic: [[1, 1, 1], [1, 0, 0], [1, 1, 0]], hexagonal: [[0, 0, 1], 
 /* Final refinement on the full data, with texture tried for each phase that carries real weight. */
 function finish(data, m, texture = true, nbg = 9) {
   const d = thin(data, 0.018), q = copy(m); Object.assign(q, { x: d.x, y: d.y, w: d.w }); setBase(q, baseline(d.x, d.y), nbg); q.pk = peaksOf(d, q.base);
-  const all = { cell: 1, disp: 1, W: 1, X: 1, Y: 1 };
+  const all = { cell: 1, disp: 1, W: 1, asym: 1, X: 1, Y: 1 };
   refine(q, all, 8); addHumps(q, all);
   if (texture) {
     const order = q.phases.map((p, i) => i).sort((a, b) => weights(q)[b].wt - weights(q)[a].wt);
     for (const i of order) {
-      let b = q; for (const ax of AXES[q.phases[i].R.sys]) { const t = copy(q); t.phases[i].ax = ax; t.phases[i].md = 0.9; refine(t, { md: 1 }, 5); if (t.rwp < b.rwp * 0.96) b = t; }
-      if (b !== q) Object.assign(q, b);
+      const b = orient(q, i, 0.96); if (b !== q) Object.assign(q, b);
     }
     refine(q, { ...all, md: 1 }, 8);
   }
@@ -563,7 +599,7 @@ function fitChosen(data, phases, opt) {
   let left = phases.map(ph => { const P = newPhase(ph, m.src, m.l1, d.x[d.x.length - 1]); P.L = screenLines(P, m); P.X = 0.35 * width; return P; });
   while (left.length) {
     const f = screener(d, resid, width, m.zero), r = left.map(P => ({ P, ...f(P.L, m.l1, P.ph.cod ? 0.009 : 0.02, 0.0006) })).sort((a, b) => b.gain - a.gain)[0];
-    m.phases.push({ ...r.P, e: r.P.e.map((_, i) => FREE[r.P.R.sys][i][0] < 3 ? r.e : 0), s: Math.max(1e-12, r.s * width * 1.2) }); left = left.filter(P => P !== r.P);
+    m.phases.push({ ...r.P, e: r.P.e.map((_, i) => r.P.R.free[i][0] < 3 ? r.e : 0), s: Math.max(1e-12, r.s * width * 1.2) }); left = left.filter(P => P !== r.P);
     refine(m, { cell: 1, X: 1, disp: m.phases.length > 1 }, 6); for (let i = 0; i < resid.length; i++) resid[i] = d.y[i] - m.calc[i];
   }
   return finish(data, m, true);
@@ -596,7 +632,7 @@ function report(data, m) {
     if (!who.length && sum > 0.45 * p.h) return null;
     return { tt: p.x, d: m.l1 / (2 * Math.sin(corr)), I: 100 * p.h / top, w: p.w, who, ok: who.length > 0 && sum > 0.45 * p.h };
   }).filter(Boolean);
-  return { x, y: Array.from(m.y), calc: Array.from(m.calc), bg: Array.from(bg), curves, phases, peaks, rwp: m.rwp, rexp: m.rexp, gof: m.gof, counts: data.counts, disp: m.disp, l1: m.l1, humps: (m.humps || []).map(h => ({ ...h, d: m.l1 / (2 * Math.sin(h.x / 2 * RAD)) })), cal: !!m.cal, also: m.also || 0 };
+  return { x, y: Array.from(m.y), calc: Array.from(m.calc), bg: Array.from(bg), curves, phases, peaks, rwp: m.rwp, rexp: m.rexp, gof: m.gof, counts: data.counts, disp: m.disp, zero: m.zero, l1: m.l1, humps: (m.humps || []).map(h => ({ ...h, d: m.l1 / (2 * Math.sin(h.x / 2 * RAD)) })), cal: !!m.cal, also: m.also || 0 };
 }
 
 /* ---------- input files ---------- */
