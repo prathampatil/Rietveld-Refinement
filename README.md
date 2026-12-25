@@ -27,6 +27,12 @@ In a mixture, a phase is accepted only if enough of the lines that no other phas
 
 If the instrument has a graphite or germanium monochromator, choose it in step 1. It changes how the intensity falls with angle.
 
+## The structures
+
+The library combines compounds from the Materials Project, measured structures of the same compounds from the Crystallography Open Database, and about 2,900 further named minerals from that database. Each added mineral was measured near room temperature, and was checked automatically: its atoms must add up to its formula, must not overlap, and must give a sensible density. Where an element below 5% of the atoms (oxygen and hydrogen not counted) shares a site with a main element, the main element stands in for it, so the mineral is offered without picking the trace element.
+
+If a phase is missing, add its CIF file in step 3.
+
 ## Several patterns at once
 
 Choose or drop up to 100 files. They are fitted with the same settings, several at a time, and the results page adds a table and a chart of every phase across the patterns. Choose a row to see that fit. A file that cannot be read or fitted is named with the reason, and the others carry on.
@@ -41,8 +47,9 @@ About 20 to 50% of added powder works best. With little of it, a small error in 
 
 ## How well it finds the phase
 
-- Single minerals, elements given: on 603 measured scans of 268 minerals from the RRUFF project, the right structure comes first in 585 (97%), usually out of about 50 candidates. "Right" means the same crystal lattice and no element that the mineral lacks. Five of the 18 misses are the same compound listed with another cell.
-- Minerals the library lacks: on 448 of 462 such scans (97%) the page warns that its answer explains fewer than half of the peaks. The same warning appears on 7% of the right answers. The library holds the structure for only 57% of the 1,065 RRUFF scans tested. Minerals that contain water or hydroxide are the main gap. Add the CIF file of a mineral that is missing.
+- Single minerals, elements given: on 982 measured scans of 545 minerals from the RRUFF project, the right structure comes first in 951 (97%), usually out of about 90 candidates, and is among the answers in 970. "Right" means the same crystal lattice and no element that the mineral lacks. In 14 of the 31 misses the first answer is the same mineral listed with another cell.
+- The library holds the structure for 983 of the 1,065 RRUFF scans tested (92%). The same scans were used to find which minerals were missing, so expect a lower share for other minerals.
+- Minerals the library lacks: on 73 of 82 such scans (89%) the page warns that its answer explains fewer than half of the peaks. Eight of the other nine are the right mineral listed with another cell. The same warning appears on 6% of the right answers. Add the CIF file of a mineral that is missing.
 - Weighed mixtures of two or three phases (Dara): the right phases come first in 19 of 20 with the elements given, and in 18 of 20 without them.
 
 ## How accurate the weight percent is
