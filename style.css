@@ -6,6 +6,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Red Hat Text'
 .in{max-width:1240px;margin:0 auto;padding-inline:max(16px,3vw)}
 header{background:var(--band);color:#fff;padding-block:22px}h1{font:700 32px/1.05 'Red Hat Display',system-ui,sans-serif;margin:0 0 6px}header p{margin:0;max-width:62ch;color:#cfd8ee}
 nav{border-bottom:1px solid var(--line)}nav ol{display:flex;gap:4px 26px;list-style:none;margin:0 auto;padding-block:0;flex-wrap:wrap}nav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mut);padding-inline:0}nav button[aria-current]{color:var(--ink);border-color:var(--act);font-weight:600}
+#boot{min-height:44px;padding:9px 0;color:var(--mut)}main[inert]{opacity:.5}
 h2{font:700 21px/1.2 'Red Hat Display',system-ui,sans-serif;margin:0 0 8px}section{padding-block:26px}.lead{margin:0 0 16px;max-width:70ch;color:var(--mut)}
 button,.btn,select,input:not([type=checkbox]):not([type=radio]){font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 14px}button,.btn{cursor:pointer;display:inline-flex;align-items:center}button:hover:not(:disabled),.btn:hover{background:var(--soft)}button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--act);outline-offset:2px}.main{background:var(--act);color:var(--on);border-color:var(--act);font-weight:600}.main:hover:not(:disabled){background:var(--act);filter:brightness(1.1)}
@@ -23,7 +24,7 @@ dl{display:grid;grid-template-columns:auto auto;gap:4px 14px;margin:16px 0 0;pad
 table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}th,td{text-align:start;padding:7px 14px 7px 0;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:top}th{position:sticky;top:0;background:var(--bg);font-weight:600}.n{text-align:end}.tall{max-height:460px;overflow:auto}tr.no td{color:var(--bad);font-weight:500}tr.on{background:var(--soft)}
 .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.35;border-radius:8px;padding:7px 10px;max-width:250px;z-index:2}
 footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding-block:18px}footer a{color:inherit}#saved:empty{display:none}
-#ptab{max-width:100%;overflow-x:auto}#ptab button{white-space:nowrap;flex:none}@media(max-width:900px){.res,.two{grid-template-columns:minmax(0,1fr)}.side{display:grid;gap:0}}@media(max-width:560px){.list label{grid-template-columns:24px minmax(0,1fr) auto}.list label small:last-child{display:none}.panel{padding:14px}}
+#ptab{max-width:100%;overflow-x:auto}#ptab button{white-space:nowrap;flex:none}@media(max-width:900px){.res,.two{grid-template-columns:minmax(0,1fr)}.side{display:grid;gap:0}}@media(max-width:560px){nav ol{column-gap:14px}.list label{grid-template-columns:24px minmax(0,1fr) auto}.list label small:last-child{display:none}.panel{padding:14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 .um{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.um label{display:block;font-size:15px;margin-bottom:4px}.um input{width:110px}.form .bar{margin-bottom:0}.form .bar select{width:auto;flex:1 1 110px}.form label.btn{display:inline-flex;margin:0;font-size:inherit}
