@@ -8,5 +8,7 @@ They are working scripts with fixed paths: they expect a workspace at `/tmp/app`
 - `bench.js`, `unk.js`, `blind.js`: weighed mixtures with elements given, the same with elements unknown, and heated reaction products.
 - `texture.js`: simulated mixtures in which one phase has strong preferred orientation.
 - `io.js`, `gsas/neg.js`: files that must be read, and files that must be refused.
-- `ui*.js`: browser tests.
+- `cpd.js`, `amorphous.js`: weighed round-robin mixtures of the International Union of Crystallography, and amorphous content on the same scans. They need the sample files (`cpd-1a.prn` and so on).
+- `rruff.py`, `rruff.js`: single minerals from the RRUFF project. The first lists which library structures count as right for each scan, the second runs the search.
+- `ui*.js`: browser tests. `ui4.js` covers several patterns at once, amorphous content and the PDF reports.
 - `gsas/`: comparison with GSAS-II (`g.py` simulates and fits, `simtest.js`, `dump.js` and `cmp.py` compare), library audit and error-bar coverage.
