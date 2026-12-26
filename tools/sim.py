@@ -1,7 +1,9 @@
 """Iron oxide test pattern made with pymatgen, not with the app's own engine: intensities, doublet, background and counting noise."""
-import numpy as np,sys
-from pymatgen.core import Structure,Lattice
+
+import numpy as np
 from pymatgen.analysis.diffraction.xrd import XRDCalculator
+from pymatgen.core import Lattice, Structure
+
 mag=Structure.from_spacegroup('Fd-3m',Lattice.cubic(8.3960),['Fe','Fe','O'],[[0]*3,[.625]*3,[.3799]*3])
 hem=Structure.from_spacegroup('R-3c',Lattice.hexagonal(5.0356,13.7489),['Fe','O'],[[0,0,.35530],[.3059,0,.25]])
 wus=Structure.from_spacegroup('Fm-3m',Lattice.cubic(4.3070),['Fe','O'],[[0]*3,[.5]*3])

@@ -1,5 +1,11 @@
 # Structures that COD has several times (or as a named mineral) but that no library phase covers. Downloads one or two CIFs for each.
-import json,math,os,subprocess,sys,concurrent.futures as F
+import concurrent.futures as F
+import json
+import math
+import os
+import subprocess
+import sys
+
 c=json.load(open('/tmp/app/cod.json'));L=json.load(open('/tmp/app/library.json'))['phases'];have={}
 def vol(a,b,g,al,be,ga):
     x,y,z=[math.cos(math.radians(v)) for v in(al,be,ga)];return a*b*g*math.sqrt(max(0,1-x*x-y*y-z*z+2*x*y*z))

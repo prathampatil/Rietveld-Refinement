@@ -1,6 +1,8 @@
 """Pick the most-studied observed phases from the Materials Project bulk file and write conventional cells."""
-import pyarrow.parquet as pq, pickle
-from multiprocessing import Pool
+
+import pandas as pd
+import pyarrow.parquet as pq
+
 F='/tmp/s.parquet'
 GAS={'H','He','N','O','F','Ne','Cl','Ar','Kr','Xe','Br'}
 def rec(m): return sum(len(v) for k,v in (m or []) if 'icsd' in k and v is not None)
@@ -15,7 +17,6 @@ o=o.sort_values('n',ascending=False).drop_duplicates(['formula_pretty','sg'])
 top=o.head(5000)
 # everything in common simple oxide systems used for the first tests
 fe=o[o.elements.map(lambda e:set(e)<={'Fe','O'})]
-import pandas as pd
 sel=pd.concat([top,fe]).drop_duplicates('material_id')
 print(len(o),len(top),top.n.min(),o.head(2000).n.min(),len(sel))
 sel[['material_id','formula_pretty','sg','n','energy_above_hull','elements']].to_pickle('/tmp/app/sel.pkl')

@@ -6,13 +6,22 @@ python3 minerals.py get       downloads the CIF files (about ten minutes)
 Then: node minerals.js. It refuses entries with errors, so repeat pick, get and minerals.js until pick finds nothing new. Last: node build.js, node pack.js.
 
 minerals_extra.json holds entries for which COD gives no mineral name. They were matched by elements and cell to minerals in the RRUFF list."""
-import glob, json, os, re, sys, time, warnings
+import glob
+import json
+import os
+import re
+import sys
+import time
+import warnings
+
 warnings.filterwarnings('ignore')
-import requests
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import Pool
+
+import requests
 from pymatgen.core import Composition, Lattice
+
 APP, OUT = '/tmp/app', '/tmp/app/cod_minerals'; URL = 'https://www.crystallography.net/cod/result'; AGENT = {'User-Agent': 'phase-library-builder/1.0'}
 JOURNALS = ['American Mineralogist', 'The Canadian Mineralogist', 'European Journal of Mineralogy', 'Mineralogical Magazine', 'Zeitschrift fur Kristallographie', 'Acta Crystallographica Section B', 'Acta Crystallographica Section C',
     'Acta Crystallographica Section E', 'Acta Crystallographica', 'Doklady Akademii Nauk SSSR', 'Kristallografiya', 'Physics and Chemistry of Minerals', 'Neues Jahrbuch fur Mineralogie, Monatshefte', 'Mineralogical Journal',
@@ -66,7 +75,7 @@ def primitive(p):  # the reduced cell, from the pure translations among the symm
     L = Lattice.from_parameters(*p['cell']); v = [np.eye(3)[i] for i in range(3)]
     for o in OPS[p['o']]:
         t = [q.replace(' ', '') for q in o.split(',')]
-        if all(re.fullmatch(r'\+?%s([+-][\d./]+)?|([\d./]+)\+%s' % (a, a), q.lower()) for a, q in zip('xyz', t)): v.append(np.array([eval(re.sub('[xyz]', '0', q.lower())) % 1 for q in t]))
+        if all(re.fullmatch(rf'\+?{a}([+-][\d./]+)?|([\d./]+)\+{a}', q.lower()) for a, q in zip('xyz', t)): v.append(np.array([eval(re.sub('[xyz]', '0', q.lower())) % 1 for q in t]))
     best = None
     for i in range(len(v)):
         for j in range(i):

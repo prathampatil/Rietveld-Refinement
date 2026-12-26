@@ -1,6 +1,14 @@
 """GSAS-II as an independent referee. sim: patterns with known weights for the app to solve. fit: the real scans."""
-import sys,os,json,numpy as np,io,contextlib,re,glob,shutil
+import glob
+import json
+import os
+import re
+import shutil
+import sys
+
+import numpy as np
 from GSASII import GSASIIscriptable as G
+
 C={'In2O3':1538147,'La(OH)3':4031381,'TiO2':7206075,'NiO':4320499,'Bi2O3':1526458,'V2O5':4124511,'ZrO2':2108450,'MnCO3':1548822,'Li2CO3':9009641,'ZnO':2300450}
 D='/home/user/cedergrouphub/dara/dataset/precursor_mixture/'
 U=.5/(8*np.pi**2)
@@ -50,7 +58,7 @@ else:
         p.refine();res[tag]={'rwp':h.get_wR(),'wt':[100*v[0] for v in (h.ComputeMassFracs()[q.name] for q in P)]}
     # one phase keeps Scale=1, the histogram scale carries the total
     for ph in P: ph.set_HAP_refinements({'Scale':True},histograms=[h])
-    P[0].set_HAP_refinements({'Scale':False},histograms=[h]);
+    P[0].set_HAP_refinements({'Scale':False},histograms=[h])
     step('s0',{'Background':{'type':'chebyschev-1','no. coeffs':10,'refine':True},'Sample Parameters':['Scale']})
     h.set_refinements({'Sample Parameters':['Scale','Shift']});step('s1')
     step('s2',hap={'Size':{'type':'isotropic','refine':True}},cell=True)

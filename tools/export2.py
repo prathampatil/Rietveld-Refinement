@@ -1,6 +1,13 @@
 """Turn the selected Materials Project structures into conventional cells: cell, space group, atoms."""
-import pandas as pd, pyarrow as pa, pyarrow.parquet as pq, pyarrow.compute as pc, json, warnings
+import json
+import warnings
 from multiprocessing import Pool
+
+import pandas as pd
+import pyarrow as pa
+import pyarrow.compute as pc
+import pyarrow.parquet as pq
+
 warnings.filterwarnings('ignore')
 sel=pd.read_pickle('/tmp/app/sel.new.pkl').set_index('material_id')
 def conv(r):
@@ -22,7 +29,7 @@ def rows():
     f=pq.ParquetFile('/tmp/s.parquet')
     for g in range(f.num_row_groups):
         ids=f.read_row_group(g,columns=['material_id'])['material_id']
-        m=pc.is_in(ids,pa.array(list(sel.index),ids.type)); 
+        m=pc.is_in(ids,pa.array(list(sel.index),ids.type))
         if pc.sum(m).as_py(): yield from f.read_row_group(g,columns=['material_id','structure']).filter(m).to_pylist()
 if __name__=='__main__':
     with Pool(4) as p: out=p.map(conv,rows(),chunksize=20)

@@ -1,5 +1,7 @@
 """Tallies the output of rruff.js: python3 rruff_sum.py <output files>"""
-import json, sys
+import json
+import sys
+
 R = [json.loads(l) for f in sys.argv[1:] for l in open(f)]
 part = lambda a, b: f'{len(a)} of {len(b)} ({100 * len(a) / max(1, len(b)):.1f}%)'
 few = lambda r: r['pk'][0] < r['pk'][1] / 2  # what makes the page warn

@@ -1,12 +1,19 @@
 """Choose one measured structure per phase from COD and download its CIF. Resumable."""
-import json,re,os,sys,time,requests
-from concurrent.futures import ThreadPoolExecutor
+import json
 import math
+import os
+import re
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import requests
+
 mp=json.load(open('/tmp/app/mp.json'));cod=json.load(open('/tmp/app/cod.json'));ex=json.load(open('/tmp/app/tools/extras.json'))
 os.makedirs('/tmp/app/cif',exist_ok=True)
 def num(v):
     try: return float(re.sub(r'\(.*','',str(v)))
-    except: return None
+    except ValueError: return None
 def vol(c):
     a,b,d=c[:3];x,y,z=[math.cos(math.radians(q)) for q in c[3:]]
     return a*b*d*math.sqrt(max(1e-9,1-x*x-y*y-z*z+2*x*y*z))
@@ -48,7 +55,7 @@ if __name__=='__main__':
         for x in good(f): by.setdefault(x['sg'],[]).append(x)
         for sg,g in by.items():
             if (f,sg) not in have:
-                p=pick(g,None); 
+                p=pick(g,None)
                 if p: want[f'x|{f}|{sg}']=[dict(x,k=len(g)) for x in p]
     json.dump(want,open('/tmp/app/pick.json','w'))
     files=[x['file'] for p in want.values() for x in p[:1]]; files=[f for f in dict.fromkeys(files) if not os.path.exists(f'/tmp/app/cif/{f}.cif')]
