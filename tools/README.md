@@ -13,3 +13,10 @@ They are working scripts with fixed paths: they expect a workspace at `/tmp/app`
 - `rruff.py`, `rruff.js`, `rruff_sum.py`: single minerals from the RRUFF project. The first lists which library structures count as right for each scan, the second runs the search, the third tallies the results.
 - `ui*.js`: browser tests. `ui4.js` covers several patterns at once, amorphous content and the PDF reports.
 - `gsas/`: comparison with GSAS-II (`g.py` simulates and fits, `simtest.js`, `dump.js` and `cmp.py` compare), library audit and error-bar coverage.
+
+## Linting
+
+The Python scripts are checked with [ruff](https://docs.astral.sh/ruff/), using the rules in `ruff.toml`. GitHub runs the same check on every pull request and on every push to `main`. To run it yourself, from the top of the repository:
+
+    uvx ruff@0.17.8 check          # list the problems
+    uvx ruff@0.17.8 check --fix    # fix the ones that ruff can fix safely

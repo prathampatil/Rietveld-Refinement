@@ -1,16 +1,19 @@
 """Merge Materials Project atoms with measured COD cells into the app's phase library."""
-import json,re,sys,statistics as st
-from pymatgen.core import Composition
+import json
+import re
+import statistics as st
+import sys
+
 mp=json.load(open('/tmp/app/mp.json')); cod=json.load(open('/tmp/app/cod.json')); N=int(sys.argv[1])
 names=json.load(open('/tmp/app/tools/names.json'))
 def num(v):
     try: return float(re.sub(r'\(.*','',str(v)))
-    except: return None
+    except ValueError: return None
 def match(o):
     c=o['cell'];g=[]
     for r in cod.get(o['f'],[]):
         try: v=[num(r[k]) for k in('a','b','c','alpha','beta','gamma')]; sg=int(r['sgNumber'] or 0)
-        except: continue
+        except Exception: continue
         if None in v or sg!=o['sg'] or r['status'] in('retracted','errors') or 'theor' in (r['flags'] or ''): continue
         T=num(r['celltemp']);P=num(r['cellpressure'])
         if T is not None and not 270<=T<=310: continue

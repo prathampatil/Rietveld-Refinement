@@ -1,5 +1,8 @@
 """X-ray form factors (IT92, neutral atoms), dispersion corrections and masses for the app."""
-import gemmi,json
+import json
+
+import gemmi
+
 L={'Cu':8047.8,'Co':6930.3,'Mo':17479.3,'Cr':5414.7,'Fe':6403.8,'Ag':22162.9}
 o={}
 for z in range(1,99):

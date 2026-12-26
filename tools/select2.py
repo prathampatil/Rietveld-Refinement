@@ -1,5 +1,6 @@
 """Second selection: stable, observed oxides and salts of common elements that the citation-ranked list left out."""
 import pandas as pd
+
 s=pd.read_pickle('/tmp/app/sel2.pkl'); RARE=set('Tc Pm Ac Th Pa U Np Pu Am Cm Bk Cf Xe Kr Tl Os Ir Re Rh Ru Pt Pd Hg Be Cs Rb Ho Er Tm Yb Lu Tb Dy Eu Sc Au Te Se As I Br Pr Sm Gd Nd In Ga Ta Hf Cd Ge Sb Ag'.split())
 sz=pd.read_pickle('/tmp/app/sz.pkl'); s['nsites']=s.material_id.map(sz)
 e=s.elements.map(set); k=e.map(len); r=e.map(lambda x:len(x&RARE)); O=e.map(lambda x:'O' in x); Eh=s.energy_above_hull

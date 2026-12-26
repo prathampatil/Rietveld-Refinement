@@ -3,12 +3,19 @@
 Keeps plain measured Cu powder scans that state a cell, a chemistry and a space group, and lists for each the library
 structures that count as right: no element the mineral lacks, and the same lattice (lengths within 3%, angles within 3 degrees,
 volume within 9%), in the setting given or after reduction. The files are RRUFF's and are not in this repository."""
-import glob, re, json, sys, warnings
+import glob
+import json
+import re
+import sys
+import warnings
+
 warnings.filterwarnings('ignore')
-import numpy as np
 from collections import Counter
 from multiprocessing import Pool
+
+import numpy as np
 from pymatgen.core import Lattice
+
 EL = set('H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Th U'.split())
 PRIM = {'P': np.eye(3), 'I': np.array([[-.5, .5, .5], [.5, -.5, .5], [.5, .5, -.5]]), 'F': np.array([[0, .5, .5], [.5, 0, .5], [.5, .5, 0]]), 'A': np.array([[1, 0, 0], [0, .5, .5], [0, -.5, .5]]),
         'B': np.array([[.5, 0, .5], [0, 1, 0], [-.5, 0, .5]]), 'C': np.array([[.5, .5, 0], [-.5, .5, 0], [0, 0, 1]]), 'R': np.array([[2/3, 1/3, 1/3], [-1/3, 1/3, 1/3], [-1/3, -2/3, 1/3]])}
