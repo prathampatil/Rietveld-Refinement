@@ -1,10 +1,9 @@
 // Weighed two- and three-phase mixtures from the Dara dataset: does the search find the right phases and masses?
-const fs=require('fs'),path=require('path');require('../src/engine.js');
+const fs=require('fs');require('../src/engine.js');
 XRD.setScattering(JSON.parse(fs.readFileSync('/tmp/app/sf.json')));
 const lib=XRD.openLibrary(JSON.parse(fs.readFileSync('/tmp/app/library.json')));
 const D='/home/user/cedergrouphub/dara/dataset/precursor_mixture/',[,,pat,sh]=process.argv;
 let fl=fs.readdirSync(D).filter(f=>f.includes(pat||'8min')).sort();const [a,b]=(sh||'0/1').split('/').map(Number);fl=fl.filter((_,i)=>i%b===a);
-const GAS=new Set(['H','C','N','O','F','Cl']);
 const norm=f=>{const o={};const rec=(s,m)=>{const re=/\(([^()]*)\)(\d*)|([A-Z][a-z]?)(\d*)/g;let k;while((k=re.exec(s)))k[1]!==undefined?rec(k[1],m*(+k[2]||1)):o[k[3]]=(o[k[3]]||0)+m*(+k[4]||1)};rec(f,1);return Object.keys(o).sort().map(k=>k+o[k]).join('')};
 let ok=0,err=[];
 for(const f of fl){const want={};let tot=0;for(const s of f.split('--')[0].split('-')){const [c,w]=s.split('_');want[norm(c)]=+w.replace('p','.');tot+=+w.replace('p','.')}

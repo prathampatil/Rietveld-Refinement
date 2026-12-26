@@ -17,7 +17,7 @@ const hkl = (v, bar = true) => { const s = v.map(n => n < 0 ? (bar ? String(-n).
 const sg = s => esc(s || '').replace(/_(\d)/g, '<sub>$1</sub>').replace(/-(\d)/g, '$1\u0305'), sgText = s => (s || '').replace(/_(\d)/g, (m, d) => low(d)).replace(/-(\d)/g, '$1\u0305');
 const untag = h => h.replace(/<sub>(.*?)<\/sub>/g, (m, d) => low(d)).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 const render = (el, h) => { if (el.shows !== h) el.innerHTML = el.shows = h; }; // leaves unchanged buttons in place, so that a click on them is not lost
-const fx = (v, n) => v == null || !isFinite(v) ? '' : v.toFixed(n);
+const fx = (v, n) => v == null || !Number.isFinite(v) ? '' : v.toFixed(n);
 
 /* ---- steps ---- */
 const STEPS = ['Pattern', 'Elements', 'Phases', 'Results'];
@@ -62,7 +62,7 @@ $('src').onchange = () => { if (S.cal) uncal('The X-ray source changed, so choos
 const stale = () => { const b = beam(); if (S.cal && (S.cal.src !== b.src || S.cal.r2 !== b.r2 || Math.abs(S.cal.l1 - (b.l1 || X.SOURCES[b.src].l1)) > 1e-6 || S.cal.mono !== b.mono)) uncal('The X-ray settings changed, so choose the standard scan again.'); };
 for (const i of ['ka2', 'wl', 'mono']) $(i).addEventListener('change', stale);
 for (const i of ['lo', 'hi']) $(i).onchange = preview;
-const range = () => { let a = parseFloat($('lo').value), b = parseFloat($('hi').value); if (!isFinite(a)) a = -1; if (!isFinite(b)) b = 999; return b - a > 5 ? [a, b] : null; }; // null: too short to fit
+const range = () => { let a = parseFloat($('lo').value), b = parseFloat($('hi').value); if (!Number.isFinite(a)) a = -1; if (!Number.isFinite(b)) b = 999; return b - a > 5 ? [a, b] : null; }; // null: too short to fit
 const CRYSTAL = { graphite: 3.354, germanium: 3.266 }; // spacing of the reflecting planes, Å
 const beam = () => {
   const s = $('src').value, r2 = $('ka2').checked ? 0.5 : 0, own = +$('wl').value || 1, b = s === 'own' ? { src: near(own), l1: own, l2: own * 1.00249, r2 } : { src: s, r2 };
@@ -77,7 +77,6 @@ $('cal').onchange = async e => {
     $('calmsg').textContent = `Using ${f.name}: ${S.cal.lines} lines matched, zero offset ${S.cal.zero.toFixed(3)}°.`; } catch (x) { uncal(x.message); }
 };
 const near = w => Object.entries(X.SOURCES).sort((a, b) => Math.abs(a[1].l1 - w) - Math.abs(b[1].l1 - w))[0][0];
-const prepared = () => { const [a, b] = range(); return X.prepare(S.raw.x, S.raw.y, { min: a, max: b }); };
 function preview() {
   const p = $('pre'), ok = S.raw && range(); $('err1').textContent = S.raw && !ok ? 'The 2θ range is too short to fit. Make it wider than 5°.' : S.trouble;
   $('files').hidden = !many(); render($('files'), many() ? `<p>${S.items.length} patterns loaded. Each is fitted on its own, with the same settings. Choose one to see it.</p><ul>${S.items.map((t, i) => `<li><button data-i="${i}" aria-pressed="${i === S.at}">${esc(t.name)}</button><button class="at" data-x="${i}" aria-label="Remove ${esc(t.name)}">Remove</button></li>`).join('')}</ul>` : '');
@@ -257,7 +256,7 @@ function tables() {
 
 /* ---- plot ---- */
 function path(x, y, f, g, W) { // keep the highest and lowest point of every pixel column
-  let s = '', px = null, lo, hi, a, b; const put = () => { if (px === null) return; const p = lo.i < hi.i ? [lo, hi] : [hi, lo]; for (const q of lo.i === hi.i ? [lo] : p) s += (s ? 'L' : 'M') + f(x[q.i]).toFixed(1) + ' ' + g(q.v).toFixed(1); };
+  let s = '', px = null, lo, hi; const put = () => { if (px === null) return; const p = lo.i < hi.i ? [lo, hi] : [hi, lo]; for (const q of lo.i === hi.i ? [lo] : p) s += (s ? 'L' : 'M') + f(x[q.i]).toFixed(1) + ' ' + g(q.v).toFixed(1); };
   for (let i = 0; i < x.length; i++) { const k = Math.round(f(x[i]) * 2); if (k !== px) { put(); px = k; lo = hi = { i, v: y[i] }; } else { if (y[i] < lo.v) lo = { i, v: y[i] }; if (y[i] > hi.v) hi = { i, v: y[i] }; } } put(); return s;
 }
 function axis(a, b, f, Y, C, W, title = '2θ (degrees)', fs = 13) {
@@ -336,7 +335,7 @@ function trend(W, C, M, o = {}) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Weight percent of each phase in every pattern">${out.join('')}<text x="${(L + R0) / 2}" y="${H - 0.4 * fs}" text-anchor="middle" font-size="${fs}" fill="${C.mut}">Pattern number</text></svg>`;
 }
 function batch() {
-  $('batch').hidden = !many(); if (!many()) return; const M = summary(), at = v => v ? v.wt.toFixed(1) : '–', bad = M.all.length - M.ok.length;
+  $('batch').hidden = !many(); if (!many()) return; const M = summary(), at = v => v ? v.wt.toFixed(1) : '–';
   $('bsum').textContent = `${M.ok.length} of ${M.all.length} fitted. Weight percent of the ${M.am ? 'sample where a weighed-in powder was found, else of the crystalline part' : 'crystalline part'}. Choose a pattern to see its fit below.`;
   $('bt').innerHTML = `<table><thead><tr><th class="n">No.</th><th>Pattern</th>${M.cols.map(c => `<th class="n"><i class="sw" style="background:${hue(c.hue)}"></i> ${esc(nice(c.p))}</th>`).join('')}${M.am ? '<th class="n"><i class="sw" style="background:var(--mut)"></i> Amorphous</th>' : ''}<th class="n">Rwp (%)</th><th class="n">Peaks not explained</th><th class="n">Things to check</th></tr></thead><tbody>${M.all.map(q => `<tr class="${q.r ? '' : 'no'}${q.i === S.at ? ' on' : ''}" ${q.r ? `data-i="${q.i}"` : ''}><td class="n">${q.i + 1}</td><td>${q.r ? `<button class="at" ${q.i === S.at ? 'aria-current="true"' : ''}>${esc(q.t.name)}</button>` : esc(q.t.name)}</td>${q.r ? M.cols.map(c => `<td class="n">${at(q.wt.get(c.k))}</td>`).join('') + (M.am ? `<td class="n">${at(q.am)}</td>` : '') + `<td class="n">${q.r.rwp.toFixed(1)}</td><td class="n">${q.r.peaks.filter(p => !p.ok).length}</td><td class="n">${warnings(q.r, q.t).length}</td>` : `<td colspan="${M.cols.length + M.am + 3}">${esc(q.t.err)}</td>`}</tr>`).join('')}</tbody></table>`;
   const el = $('bplot'); el.hidden = M.ok.length < 2; if (!el.hidden) el.innerHTML = trend(Math.max(300, el.clientWidth), live(), M) + '<div class="tip" hidden></div>'; $('shown').textContent = `Pattern ${S.at + 1}: ${S.name}`;
@@ -387,7 +386,7 @@ async function pdf(all) {
 const csv = rows => '\ufeff' + rows.map(r => r.map(v => /[",\n]/.test(v = String(v ?? '')) ? `"${v.replace(/"/g, '""')}"` : v).join(',')).join('\r\n');
 const dl = globalThis.claude?.use ? globalThis.claude.use('downloads').catch(() => null) : Promise.resolve(null);
 async function save(filename, blob) {
-  const d = await dl; try { if (d) await d.save({ filename, data: blob }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); } $('saved').textContent = `Saved ${filename}`; } catch (e) { $('saved').textContent = 'The file was not saved.'; }
+  const d = await dl; try { if (d) await d.save({ filename, data: blob }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); } $('saved').textContent = `Saved ${filename}`; } catch { $('saved').textContent = 'The file was not saved.'; }
 }
 $('exp').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return; const r = R(), P = r.phases, by = S.by, n = S.name.replace(/[^\w.-]+/g, '_') || 'pattern', k = b.dataset.k, put = (s, rows) => save(`${n}_${s}.csv`, new Blob([csv(rows)], { type: 'text/csv' })), H = v => hkl(v, false), am = r.am;
@@ -401,7 +400,7 @@ $('exp').onclick = async e => {
   g.font = font; const right = W - 40 - g.measureText(rwp).width, tags = []; let x = 10, row = 0;
   for (const j of by.filter(j => !S.hide.has(j))) { const t = `${nice(P[j])}, ${share(r, j)}`, w = 22 + g.measureText(t).width; if (x > 10 && x + w > right) { x = 10; row++; } tags.push({ j, t, x, y: 14 + 26 * row }); x += w + 24; }
   const lg = 44 + 26 * row; c.width = W * sc; c.height = (f.H + lg) * sc; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(f.svg);
-  try { await im.decode(); } catch (x) { $('saved').textContent = 'This browser could not draw the plot as a picture.'; return; }
+  try { await im.decode(); } catch { $('saved').textContent = 'This browser could not draw the plot as a picture.'; return; }
   g.scale(sc, sc); g.fillStyle = '#fff'; g.fillRect(0, 0, W, f.H + lg); g.drawImage(im, 0, lg, W, f.H); g.font = font;
   for (const q of tags) { g.fillStyle = LIGHT.c[r.hue[q.j] % 8]; g.fillRect(q.x, q.y, 15, 15); g.fillStyle = LIGHT.ink; g.fillText(q.t, q.x + 22, q.y + 14); } g.fillStyle = LIGHT.mut; g.fillText(rwp, W - 10 - g.measureText(rwp).width, 28);
   c.toBlob(z => save(`${n}_fit.png`, z), 'image/png');

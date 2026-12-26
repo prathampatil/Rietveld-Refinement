@@ -10,11 +10,11 @@ function fromCod(f,sg,list){for(const c of list||[]){const p=`/tmp/app/cif/${c.f
   const w=count(f),n={};for(const e in q.atoms)n[e]=q.atoms[e].reduce((s,a)=>s+a[3],0);const ks=Object.keys(w).filter(e=>e!=='H');if(ks.some(e=>!n[e])||Object.keys(n).some(e=>!w[e])){why.elements=(why.elements||0)+1;continue}
   const z=n[ks[0]]/w[ks[0]];if(ks.some(e=>Math.abs(n[e]/w[e]/z-1)>.06)){why.ratio=(why.ratio||0)+1;continue}
   if(q.at.length>90)continue;if(clash(q)){why['atoms on top of each other']=(why['atoms on top of each other']||0)+1;continue}return{cell:c.cell.map(v=>+v.toFixed(5)),o:O(q.ops),a:q.at.filter(a=>a[4]>0).flatMap(a=>[a[0],r(a[1]),r(a[2]),r(a[3]),+a[4].toFixed(3)]),cod:c.file,csym:q.sym}}return null}
-let meas=0;// An early description of a structure that later work replaced with one of higher symmetry (V2O5: 1936, now Pmmn).
+// An early description of a structure that later work replaced with one of higher symmetry (V2O5: 1936, now Pmmn).
 let same=0;const SEEN={};const OLD=new Set(['V2O5|31']);
 const push=(e,g)=>{e.f=e.f.replace(/\(HO\)/g,"(OH)");if(OLD.has(`${e.f}|${e.sg}`))return;const c=count(e.f),gc=Object.values(c).reduce((a,b)=>{while(b)[a,b]=[b,a%b];return a}),V=XRD.recip(e.cell).V,k=Object.keys(c).sort().map(x=>x+c[x]/gc).join('')+'|'+e.sg;
  if((SEEN[k]||=[]).some(v=>Math.abs(v/V-1)<.04)&&!e.keep){same++;return}SEEN[k].push(V);const l=names[`${e.f}|${e.sg}`];if(l)e.label=l;phases.push(e)};
-for(const m of mp){const g=fromCod(m.f,m.sg,pick[m.id]);if(g){meas++;push({id:m.id,f:m.f,sg:m.sg,sym:m.sym,cell:g.cell,o:g.o,a:g.a,n:m.n,eh:m.eh,cod:g.cod,mp:m.id})}
+for(const m of mp){const g=fromCod(m.f,m.sg,pick[m.id]);if(g){push({id:m.id,f:m.f,sg:m.sg,sym:m.sym,cell:g.cell,o:g.o,a:g.a,n:m.n,eh:m.eh,cod:g.cod,mp:m.id})}
   else{const a=[];for(const e in m.atoms)for(const x of m.atoms[e])a.push(e,...x.map(r),1);push({id:m.id,f:m.f,sg:m.sg,sym:m.sym,cell:m.cell,o:O(['x,y,z']),a,n:m.n,eh:m.eh,mp:m.id})}}
 let ex=0;for(const k in pick)if(k[0]==='x'){const[,f,sg]=k.split('|'),g=fromCod(f,+sg,pick[k]);if(g){ex++;push({id:'cod-'+g.cod,f,sg:+sg,sym:g.csym,cell:g.cell,o:g.o,a:g.a,n:pick[k][0].k,eh:0.03,cod:g.cod})}}
 // Structures the Materials Project list lacks: see gaps.py.

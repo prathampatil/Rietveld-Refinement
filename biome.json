@@ -1,0 +1,30 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+	"files": { "includes": ["**/*.js", "!data"] },
+	"formatter": { "enabled": false },
+	"assist": { "enabled": false },
+	"javascript": { "globals": ["XRD", "ELEMENTS", "LIBRARY", "EXAMPLES", "PDFDoc"] },
+	"linter": {
+		"rules": {
+			"preset": "recommended",
+			"correctness": {
+				"noUndeclaredVariables": "error",
+				"noUnusedVariables": "error",
+				"noUnusedFunctionParameters": "off"
+			},
+			"complexity": {
+				"noCommaOperator": "off",
+				"useOptionalChain": "off",
+				"useLiteralKeys": "off",
+				"useArrowFunction": "off",
+				"useFlatMap": "off"
+			},
+			"style": { "useTemplate": "off", "useNodejsImportProtocol": "off" },
+			"suspicious": {
+				"noRedundantUseStrict": "off",
+				"noAssignInExpressions": "off",
+				"useIterableCallbackReturn": "off"
+			}
+		}
+	}
+}
