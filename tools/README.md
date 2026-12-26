@@ -16,7 +16,9 @@ They are working scripts with fixed paths: they expect a workspace at `/tmp/app`
 
 ## Linting
 
-The Python scripts are checked with [ruff](https://docs.astral.sh/ruff/), using the rules in `ruff.toml`. GitHub runs the same check on every pull request and on every push to `main`. To run it yourself, from the top of the repository:
+GitHub checks the code on every pull request and on every push to `main`. The Python scripts are checked with [ruff](https://docs.astral.sh/ruff/) (rules in `ruff.toml`), and the JavaScript, both the app and these tools, with [Biome](https://biomejs.dev) (rules in `biome.json`). To run them yourself, from the top of the repository:
 
-    uvx ruff@0.17.8 check          # list the problems
-    uvx ruff@0.17.8 check --fix    # fix the ones that ruff can fix safely
+    uvx ruff@0.17.8 check
+    npx @biomejs/biome@2.6.12 lint --error-on-warnings
+
+Add `--fix` to the first or `--write` to the second to fix what can be fixed safely. Neither one changes the layout of the code.

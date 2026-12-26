@@ -14,3 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: pipx run ruff==0.17.8 check --output-format=github
+
+  biome:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: npx --yes @biomejs/biome@2.6.12 lint --error-on-warnings --reporter=github

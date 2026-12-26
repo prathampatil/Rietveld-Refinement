@@ -52,7 +52,7 @@ globalThis.PDFDoc = class {
     for (const t of String(text).split(/\s+/)) { const n = l ? l + ' ' + t : t; if (l && this.width(n, size, bold) > width) { out.push(l); l = t; } else l = n; }
     if (l) out.push(l); return out;
   }
-  cut(text, width, size, bold) { let s = [...String(text)]; if (this.width(text, size, bold) <= width) return String(text); while (s.length > 1 && this.width(s.join('') + '…', size, bold) > width) s.pop(); return s.join('') + '…'; }
+  cut(text, width, size, bold) { const s = [...String(text)]; if (this.width(text, size, bold) <= width) return String(text); while (s.length > 1 && this.width(s.join('') + '…', size, bold) > width) s.pop(); return s.join('') + '…'; }
   para(text, { size = 9, color = '#101a33', bullet = false, gap = 4, bold = false } = {}) {
     const x = this.m + (bullet ? 11 : 0);
     this.wrap(text, this.w - (bullet ? 11 : 0), size, bold).forEach((l, i) => { this.need(size * 1.4); if (bullet && !i) this.text(this.m + 1, this.y + size, '•', { size, color }); this.text(x, this.y + size, l, { size, color, bold }); this.y += size * 1.4; });

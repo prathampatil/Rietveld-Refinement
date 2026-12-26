@@ -199,7 +199,7 @@ function solve(A, b, n) { // Cholesky; returns [solution, inverse diagonal funct
 }
 /* Levenberg-Marquardt refinement of a model. what: {cell, disp, W, U, asym, X, Y, md} flags. */
 function refine(m, what, iters = 8) {
-  const n = m.x.length, P = m.phases.length;
+  const n = m.x.length;
   if (!m.T || m.T.length !== m.bg.length || m.T[0].length !== n) m.T = bgTerms(m);
   const par = [];
   const add = (o, k, st, lo, hi, ph) => par.push({ o, k, st, lo, hi, ph });
@@ -424,7 +424,7 @@ function screener(d, resid, width, zero = 0) {
     let best = { gain: 0, e: 0, s: 0 };
     const P = L.length, at = new Float64Array(P);
     for (let e = -lim; e <= lim + 1e-9; e += step) {
-      let dot = 0, nn = 0, prev = -9;
+      let dot = 0, nn = 0;
       for (let j = 0; j < P; j++) {
         const s = l1 * L[j].iq / (2 * (1 + e)); if (s >= 0.999) { at[j] = 1e3; continue; }
         const p = at[j] = zero + 2 * Math.asin(s) / RAD; if (p < x0 || p > x1) continue;
@@ -448,7 +448,6 @@ function screenLines(P, m) {
   return all.filter(a => a.I > 0.01 * t);
 }
 const copy = (m, phases) => ({ ...m, bg: m.bg.slice(), phases: phases || m.phases.map(p => ({ ...p, e: p.e.slice() })) });
-const keyOf = m => m.phases.map(p => p.ph.id).sort().join('+');
 function thin(d, step) { // merge neighbouring points so that the search stays quick
   const n = d.x.length, st = (d.x[n - 1] - d.x[0]) / (n - 1), k = Math.max(1, Math.round(step / st)); if (k === 1) return d;
   const N = Math.floor(n / k), x = new Float64Array(N), y = new Float64Array(N), w = new Float64Array(N);
@@ -515,14 +514,14 @@ function search(data, phases, opt) {
     pool.forEach((P, i) => { if (skip.has(P.ph.id)) return; const lim = P.ph.cod ? 0.009 : 0.02, b = f(P.L, m0.l1, lim, 0.0006); if (b.gain > 0) o.push({ P, ...b, v: b.gain * prior(P) }); });
     return o.sort((a, b) => b.v - a.v);
   };
-  const seen = new Map(); let beam = [null], best = Infinity, done = 0;
+  const seen = new Map(); let beam = [null], best = Infinity;
   for (let depth = 1; depth <= maxP; depth++) {
     const next = [];
     for (const par of beam) {
       const resid = new Float64Array(nx); if (par) for (let i = 0; i < nx; i++) resid[i] = d.y[i] - par.calc[i]; else for (let i = 0; i < nx; i++) resid[i] = d.y[i] - base[i];
       const have = new Set(par ? par.phases.map(p => p.ph.id) : []), c = rank(resid, have).slice(0, depth === 1 ? 12 : 7);
       for (const q of c) {
-        const id = [...have, q.P.ph.id].sort().join('+'); done++;
+        const id = [...have, q.P.ph.id].sort().join('+');
         if (seen.has(id)) continue;
         const m = par ? copy(par) : copy(m0), P = { ...q.P, e: q.P.e.map((_, i) => q.P.R.free[i][0] < 3 ? q.e : 0), s: q.s * width * 1.2 };
         m.phases.push(P); refine(m, { cell: 1, disp: depth > 1, X: 1 }, depth === 1 ? 7 : 5);
@@ -575,7 +574,7 @@ function guess(data, phases, opt) {
         if (!L.has(ph)) L.set(ph, screenLines(newPhase(ph, m0.src, m0.l1, top), m0));
         const g = f(L.get(ph), m0.l1, ph.cod ? 0.006 : 0.015, 0.001);
         if (g.gain > 0) out.push([g.gain * (ph.cod ? 1 : 0.8) * (1 + 0.08 * Math.log10(1 + (ph.n || 0))), ph]);
-      } catch (e) { L.set(ph, []); } // skip a structure that cannot be read
+      } catch { L.set(ph, []); } // skip a structure that cannot be read
     });
     return out.sort((a, b) => b[0] - a[0]).slice(0, keep).map(o => o[1]);
   };
@@ -635,7 +634,7 @@ function report(data, m) {
       size: p.X > 0.004 ? 0.9 * m.l1 / (p.X * RAD) / 10 : null, strain: p.Y * RAD / 4 * 1e6, diag: diagnostics(m, j), edge: p.e.some(v => Math.abs(v) > 0.97 * p.lim), wide: mainWidth(m, p), md: p.md, ax: p.ax, rho: p.R.M / recip(cellNow(p)).V * 1.66054,
       lines: L.filter(q => q.pos >= x[0] && q.pos <= x[n - 1] && q.I > 0.002 * t).map(q => ({ tt: q.pos, d: q.d, I: 100 * q.I / t, a: q.I * p.s, hkl: q.r.hkl, alt: q.r.alt })) };
   });
-  const net = Array.from(m.y, (v, i) => v - bg[i]), pk = findPeaks({ x: m.x, y: m.y, gain: data.gain * (data.x.length > n ? n / data.x.length : 1) }, bg), top = Math.max(1e-9, ...pk.map(p => p.h));
+  const pk = findPeaks({ x: m.x, y: m.y, gain: data.gain * (data.x.length > n ? n / data.x.length : 1) }, bg), top = Math.max(1e-9, ...pk.map(p => p.h));
   const typical = pk.map(p => p.w).sort((a, b) => a - b)[pk.length >> 1] || 0.15;
   const peaks = pk.map(p => {
     const parts = curves.map((c, j) => ({ j, v: Math.max(c[p.i], c[p.i - 1] || 0, c[p.i + 1] || 0) })), sum = parts.reduce((s, q) => s + q.v, 0), tol = Math.min(Math.max(0.12, 0.8 * p.w), Math.max(0.15, 1.2 * typical));
@@ -666,7 +665,7 @@ function parsePattern(text, name = '') {
     const s = raw.trim().replace(/^"|"$/g, '').replace(/"\s*([,;\t])\s*"/g, '$1'); if (!s || /^[#!;'"*A-Za-z]/.test(s)) continue;
     let t = s.split(/[\s;]+|,(?=\s)|\t/).filter(Boolean); if (t.length < 2) t = s.split(',');
     if (/^\d+,\d+$/.test(t[0]) && t.length >= 2) t = t.map(v => v.replace(',', '.')); else if (t.length < 2 || t.some(v => /,/.test(v))) t = s.split(/[,\s;]+/);
-    const a = Number(t[0]), b = Number(t[1]); if (t[0] !== '' && t[1] !== '' && isFinite(a) && isFinite(b)) rows.push([a, b]);
+    const a = Number(t[0]), b = Number(t[1]); if (t[0] !== '' && t[1] !== '' && Number.isFinite(a) && Number.isFinite(b)) rows.push([a, b]);
   }
   rows.sort((p, q) => p[0] - q[0]); const o = rows.filter((r, i) => !i || r[0] > rows[i - 1][0]);
   if (o.length < 50) throw Error('I could not find two columns of numbers (2θ, then intensity) in this file.');
@@ -692,21 +691,21 @@ function expand(at, op) { // every atom of the unit cell from the listed ones: a
 }
 /* Library file: {ops:[[...]], phases:[{..., o: index into ops, a:[El,x,y,z,occ, ...]}]} */
 function openLibrary(lib) {
-  const ops = lib.ops.map(o => null);
+  const ops = lib.ops.map(() => null);
   return lib.phases.map(p => { const els = new Set(); for (let i = 0; i < p.a.length; i += 5) els.add(p.a[i]);
     return { ...p, els: [...els], get atoms() { const at = []; for (let i = 0; i < p.a.length; i += 5) at.push(p.a.slice(i, i + 5)); const v = expand(at, ops[p.o] ||= readOps(lib.ops[p.o])); Object.defineProperty(this, 'atoms', { value: v }); return v; } }; });
 }
 function parseCif(text, name) {
   const tok = []; { const lines = text.split(/\r?\n/); let ml = null; for (const l of lines) { if (l[0] === ';') { if (ml === null) ml = l.slice(1); else { tok.push({ v: ml, q: 1 }); ml = null; } continue; } if (ml !== null) { ml += '\n' + l; continue; } const re = /'((?:[^']|'(?=\S))*)'(?=\s|$)|"((?:[^"]|"(?=\S))*)"(?=\s|$)|#.*$|(\S+)/g; let k; while ((k = re.exec(l))) { if (k[1] !== undefined || k[2] !== undefined) tok.push({ v: k[1] ?? k[2], q: 1 }); else if (k[3]) tok.push({ v: k[3] }); } } }
   const kv = {}, loops = []; for (let i = 0; i < tok.length;) { const t = tok[i]; if (!t.q && /^loop_$/i.test(t.v)) { const h = []; i++; while (tok[i] && !tok[i].q && tok[i].v[0] === '_') h.push(tok[i++].v.toLowerCase()); const r = []; while (tok[i] && (tok[i].q || !/^(_|loop_|data_)/i.test(tok[i].v))) { r.push(tok[i++].v); } loops.push({ h, r }); } else if (!t.q && t.v[0] === '_' && tok[i + 1]) { kv[t.v.toLowerCase()] = tok[i + 1].v; i += 2; } else i++; }
-  const num = v => parseFloat(String(v).replace(/\(.*/, '')), cell = ['length_a', 'length_b', 'length_c', 'angle_alpha', 'angle_beta', 'angle_gamma'].map(k => num(kv['_cell_' + k])); if (cell.some(v => !isFinite(v))) throw Error('This CIF has no unit cell.');
+  const num = v => parseFloat(String(v).replace(/\(.*/, '')), cell = ['length_a', 'length_b', 'length_c', 'angle_alpha', 'angle_beta', 'angle_gamma'].map(k => num(kv['_cell_' + k])); if (cell.some(v => !Number.isFinite(v))) throw Error('This CIF has no unit cell.');
   const col = (...n) => { for (const L of loops) for (const k of n) { const c = L.h.indexOf(k); if (c >= 0) return L.r.filter((_, i) => i % L.h.length === c); } return null; };
-  const sg = parseInt(kv['_space_group_it_number'] || kv['_symmetry_int_tables_number']) || 0, sym = (kv['_space_group_name_h-m_alt'] || kv['_symmetry_space_group_name_h-m'] || '').replace(/\s+/g, '').replace(/:.*/, '');
+  const sg = parseInt(kv['_space_group_it_number'] || kv['_symmetry_int_tables_number'], 10) || 0, sym = (kv['_space_group_name_h-m_alt'] || kv['_symmetry_space_group_name_h-m'] || '').replace(/\s+/g, '').replace(/:.*/, '');
   let ops = col('_space_group_symop_operation_xyz', '_symmetry_equiv_pos_as_xyz'); if (!ops) { if (sg > 1 || !sg && !/^P-?1$/i.test(sym) || /^P-1$/i.test(sym)) throw Error('This CIF lists no symmetry operations. Export it again with them included.'); ops = ['x,y,z']; }
   if (cell.slice(0, 3).some(v => v <= 0) || cell.slice(3).some(v => v <= 0 || v >= 180) || !(recip(cell).V > 0)) throw Error('This CIF has an impossible unit cell.');
   const op = readOps(ops), at = [], F = col('_atom_site_calc_flag');
   const X = col('_atom_site_fract_x'), Y = col('_atom_site_fract_y'), Z = col('_atom_site_fract_z'), O = col('_atom_site_occupancy'), S = col('_atom_site_type_symbol') || col('_atom_site_label'); if (!X || !S) throw Error('This CIF has no atom positions.');
-  X.forEach((_, i) => { let el = (String(S[i]).match(/^[A-Za-z]{1,2}/) || [''])[0]; el = el[0].toUpperCase() + (el[1] || '').toLowerCase(); if (!SF[el]) el = el[0]; if (el === 'D') el = 'H'; if (!SF[el]) throw Error(`Unknown element in this CIF: ${S[i]}`); const p = [num(X[i]), num(Y[i]), num(Z[i])]; if (p.some(v => !isFinite(v))) { if (F && /^dum/i.test(F[i])) return; throw Error(`Atom ${S[i]} in this CIF has no position, so its weight would be wrong.`); } const o = O ? num(O[i]) : 1; if (o < 0 || o > 1.05) throw Error(`Atom ${S[i]} in this CIF has an impossible occupancy, ${O[i]}.`); at.push([el, ...p, isFinite(o) ? o : 1]); });
+  X.forEach((_, i) => { let el = (String(S[i]).match(/^[A-Za-z]{1,2}/) || [''])[0]; el = el[0].toUpperCase() + (el[1] || '').toLowerCase(); if (!SF[el]) el = el[0]; if (el === 'D') el = 'H'; if (!SF[el]) throw Error(`Unknown element in this CIF: ${S[i]}`); const p = [num(X[i]), num(Y[i]), num(Z[i])]; if (p.some(v => !Number.isFinite(v))) { if (F && /^dum/i.test(F[i])) return; throw Error(`Atom ${S[i]} in this CIF has no position, so its weight would be wrong.`); } const o = O ? num(O[i]) : 1; if (o < 0 || o > 1.05) throw Error(`Atom ${S[i]} in this CIF has an impossible occupancy, ${O[i]}.`); at.push([el, ...p, Number.isFinite(o) ? o : 1]); });
   if (!at.some(a => a[4] > 0)) throw Error('This CIF has no atom positions.');
   const atoms = expand(at, op);
   let f = (kv['_chemical_formula_sum'] || '').replace(/\s+/g, ''); if (!f || f === '?') f = Object.keys(atoms).join('');
